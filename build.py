@@ -86,6 +86,10 @@ SITE_URL = (OWNER_SITE_URL if IS_PAGES_PRODUCTION else
             os.environ.get("SITE_URL", "").strip().rstrip("/"))
 APPROVED = (IS_PAGES_PRODUCTION or os.environ.get("RELEASE_APPROVED") == "1")
 INDEXABLE = SITE_URL.startswith("https://") and "pages.dev" not in SITE_URL and APPROVED and not IS_PAGES_PREVIEW
+# Owner-supplied Adsterra Social Bar; production content pages only.
+# Keep local builds, PR previews, policy/contact pages and the 404 ad-free.
+ADSTERRA_SOCIAL_BAR = '<script data-cfasync="false" src="https://bauval.org/14/00b1d7e6379d5f6bc03c37c674fd54c4"></script>'
+ADSTERRA_ENABLED = IS_PAGES_PRODUCTION and INDEXABLE and os.environ.get("ADSTERRA_ENABLED", "1") != "0"
 esc = lambda s: html.escape(str(s), quote=True)
 
 def href(path):
@@ -179,6 +183,7 @@ def page(title, description, body, path="/", type_="website"):
     script = ('<script type="module" src="/assets/home.mjs"></script>' if path == "/"
               else '<script type="module" src="/assets/app.mjs"></script>' if type_ == "tool"
               else "")
+    ad = ADSTERRA_SOCIAL_BAR if ADSTERRA_ENABLED and eligible and (path == "/" or type_ in ("tool", "category")) else ""
     footer = ('<footer class="footer"><div class="footer-inner"><p><strong>WoodLayout</strong> · Draft useful measurements, not engineering approvals.</p>'
               '<nav aria-label="Legal"><a href="/about/">About</a><a href="/contact/">Contact</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></nav>'
               '<small>All diagrams are illustrative unless separately verified for full-size printing. No login, paid API or cloud data storage.</small></div></footer>')
@@ -199,7 +204,7 @@ def page(title, description, body, path="/", type_="website"):
                '<meta name="twitter:image:alt" content="WoodLayout woodworking geometry calculators illustration">' if eligible else "") + schema +
             f'</head><body data-tool="{esc(path.strip("/")) if type_ == "tool" else ""}">'
             f'<a href="#main" class="skip">Skip to main content</a><header class="topbar"><div class="topbar-inner">{nav}<nav aria-label="Primary navigation">{navlinks}</nav>{mobile_menu}<a class="nav-cta" href="/#tools">Explore calculators <span aria-hidden="true">↗</span></a></div></header>'
-            f'<main id="main">{body}</main>{footer}{script}</body></html>')
+            f'<main id="main">{body}</main>{footer}{script}{ad}</body></html>')
 
 def write(url, content):
     target = DEST / url.strip("/") / "index.html" if url != "/" else DEST / "index.html"
@@ -258,7 +263,7 @@ def build_llms_txt(base):
         "",
         f"- [About and measurement methodology]({base}/about/): measurement conventions, software checks, public source and correction process.",
         f"- [Terms and safety]({base}/terms/): dimensional-reference limitations and physical verification requirements.",
-        f"- [Privacy]({base}/privacy/): local calculation, browser storage, optional share links and hosting logs.",
+        f"- [Privacy]({base}/privacy/): local calculation, browser storage, optional share links, hosting logs and third-party advertising.",
         f"- [Contact]({base}/contact/): contact@woodlayout.com.",
         f"- [Public source repository](https://github.com/garrison2025/Woodworking_Calculator): implementation and automated regression tests.",
         "",
@@ -601,7 +606,7 @@ def tool_page(t):
            '<button class="btn secondary" id="download-measurements-json" type="button" disabled>↓ Save measurements JSON</button>'
            '<label class="measurement-import-label" for="load-measurements-json">Restore a local measurements JSON file</label>'
            '<input id="load-measurements-json" type="file" accept=".json,application/json" disabled data-calculator-startup-control aria-label="Restore saved measurements from local JSON file"></div>'
-           '<p class="sidebar-note"><span>ⓘ</span> Inputs stay in your browser. Units convert automatically; calculations run locally. Sharing and local JSON backups are optional. Both preserve numeric inputs, units and quote currency, but NOT material inspections or purchasing approvals. Local files are read only in your browser.</p></div>'
+           '<p class="sidebar-note"><span>ⓘ</span> WoodLayout calculations run locally. Units convert automatically. Third-party advertising may run on production pages; see Privacy. Sharing and local JSON backups are optional. Both preserve numeric inputs, units and quote currency, but NOT material inspections or purchasing approvals. Local files are read only in your browser.</p></div>'
            '<div id="workbench-drawing" tabindex="-1" class="pane drawing-pane"><div class="pane-head"><div><span class="pane-index">02 / VISUALIZE</span><h2>Dimension drawing</h2></div>'
            '<div class="zoom-controls" role="group" aria-label="Diagram zoom controls"><button type="button" id="zoom-out" aria-label="Zoom out" aria-controls="dimension-svg">−</button><button type="button" id="zoom-reset" aria-label="Reset diagram zoom to 100%" aria-controls="dimension-svg">100%</button><button type="button" id="zoom-in" aria-label="Zoom in" aria-controls="dimension-svg">+</button></div></div>'
            '<div class="drawing-grid" id="dimension-svg"><div class="loading-graphic">Drawing will update from your measurements.</div></div>'
@@ -822,7 +827,7 @@ def tool_page(t):
            '<h3>Printing and precision</h3><p>Use Print / PDF to save the worksheet as a PDF. The SVG is a proportional diagram, not a one-to-one cutting template. Before transferring marks to wood, verify units, stock dimensions, kerf, reference faces and printer scaling.</p>'
            '</div></div><aside class="details-side"><nav class="related-box intent-related" aria-label="Next calculator for a different task"><span class="eyebrow">NEXT AT THE WORKBENCH</span><h2>Choose your next calculation</h2>'
            +''.join(f'<a href="/{esc(r["slug"])}/" data-intent-target="{esc(r["slug"])}"><strong>{esc(r["title"])}</strong><small>{esc(why)}</small></a>' for r,why in relevant)
-           +'</nav><div class="related-box muted-box"><span class="eyebrow">SITE POLICY</span><h3>Local by default</h3><p>No account, no project upload, no paid API. A small local setting may remember recent tools.</p></div></aside></section>')
+           +'</nav><div class="related-box muted-box"><span class="eyebrow">SITE POLICY</span><h3>Local by default</h3><p>No account or paid calculation API. WoodLayout does not upload your project. Production pages may include third-party advertising; see Privacy. A local setting may remember recent tools.</p></div></aside></section>')
     description=t["desc"].strip().rstrip(".") + "."
     return page(intent["seoTitle"],description,body,"/"+t["slug"]+"/","tool")
 
@@ -878,6 +883,11 @@ def info_page(title, paragraphs, url):
                 '</article>')
         return page(title,"Email contact@woodlayout.com for WoodLayout calculator questions, corrections and feedback.",body,url,"contact")
     body='<article class="wrap legal-page"><a href="/">← Back to calculators</a><span class="eyebrow">WOODLAYOUT</span><h1>'+esc(title)+'</h1>'+''.join('<p>'+esc(p)+'</p>' for p in paragraphs)
+    if url == "/privacy/":
+        body += ('<section aria-label="Third-party advertising"><h2>Advertising and privacy</h2>'
+                 '<p>Production content pages may load Adsterra Social Bar via a third-party script. The advertising provider and its partners may process IP addresses, browser and device information, referring pages, cookies or similar identifiers, and advertising interactions for delivery, measurement and fraud prevention.</p>'
+                 '<p>Third-party scripts execute in the page context and are not isolated from displayed inputs or page state. The first-party calculation and file handling code remains local, but we cannot guarantee what an external advertising script accesses. Avoid entering confidential project data on ad-supported pages.</p>'
+                 '<p>See the <a href="https://adsterra.com/privacy-policy-managed/" rel="noopener noreferrer">Adsterra privacy policy</a> and <a href="https://adsterra.com/cookies/" rel="noopener noreferrer">cookie policy</a>. Browser privacy settings can restrict cookies or third-party content; these settings do not substitute for any consent required by applicable law. For privacy questions, contact <a href="mailto:contact@woodlayout.com">contact@woodlayout.com</a>.</p></section>')
     if url == "/about/":
         body += ('<section class="about-method" aria-label="How WoodLayout is built and checked">'
                  '<h2>How WoodLayout calculates and checks dimensions</h2>'
@@ -901,7 +911,7 @@ def info_page(title, paragraphs, url):
     content_type = "about" if url == "/about/" else "info"
     meta_descriptions = {
         "/about/": "About WoodLayout: free browser-based woodworking calculators with measurement guides, diagrams and local CSV/SVG exports.",
-        "/privacy/": "Privacy: calculations run in your browser. Measurements are not uploaded; the site uses no analytics, ads, third-party APIs or web forms.",
+        "/privacy/": "Privacy: local woodworking calculations, browser storage, optional sharing, hosting logs, and third-party advertising on production content pages.",
         "/terms/": "Terms and safety: free dimensional reference tools. Verify cuts, stock, printer scale and local building requirements before use."
     }
     return page(title,meta_descriptions.get(url,paragraphs[0]),body,url,content_type)
@@ -937,7 +947,7 @@ def build():
     pages={
     "/about/":("About",["WoodLayout is an independent collection of browser-based woodworking geometry calculators. It gives DIY builders reproducible measurements, diagrams and local exports.","These tools are educational dimension aids only; they do not provide structural engineering, safe spans, or building-code certification."]),
     "/contact/":("Contact",["For questions and feedback, email contact@woodlayout.com or report a reproducible issue in our public GitHub repository.","We do not operate a contact web form or user account system."]),
-    "/privacy/":("Privacy",["This website does not currently run analytics, advertising scripts, third-party APIs, or web form submissions. Calculator values are processed in your browser; no measurements are uploaded by the site.","The website may store a short list of recently visited tools in your browser localStorage. You can remove that item by clearing site storage. Optional copied measurement links encode numeric inputs in the URL fragment (after #), which is not included in HTTP requests, but anyone you share the link with can see these measurements. Optional local JSON backups are downloaded to and read from your own device with no file upload. The web host can still process standard HTTP requests and access logs. If analytics or ads are added, this policy must be revised before those scripts are enabled.","If you contact contact@woodlayout.com by email, your email provider and the receiving mailbox provider process your message, sender address and any details you choose to include. The website itself does not receive your email message via its static hosting. Do not email passwords or sensitive personal data."]),
+    "/privacy/":("Privacy",["The first-party calculator code processes values in your browser and does not upload measurements to WoodLayout. We do not currently run analytics, a calculation API, user accounts, or web form submissions.","The website may store a short list of recently visited tools in your browser localStorage. You can remove that item by clearing site storage. Optional copied measurement links encode numeric inputs in the URL fragment (after #), which is not included in HTTP requests, but anyone you share the link with can see these measurements. Optional local JSON backups are downloaded to and read from your own device with no file upload. The web host can still process standard HTTP requests and access logs. Production content pages may load third-party Adsterra Social Bar advertising; the policy below explains the separate advertising service.","If you contact contact@woodlayout.com by email, your email provider and the receiving mailbox provider process your message, sender address and any details you choose to include. The website itself does not receive your email message via its static hosting. Do not email passwords or sensitive personal data."]),
     "/terms/":("Terms & Safety",["All tools are supplied as free dimensional reference aids without warranties. Verify actual cuts against a physical sample, chosen stock and applicable local codes.","No computed number constitutes structural certification or a guarantee of workmanship. Avoid using a diagram as a full-size printed cutting template unless its physical scale has been verified."])
     }
     for path,(title,paragraphs) in pages.items():write(path,info_page(title,paragraphs,path))
