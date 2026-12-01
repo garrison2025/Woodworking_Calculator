@@ -129,6 +129,58 @@ for marker in ("Measurement conventions", "clear opening", "center-to-center",
                "Public source repository", "llms.txt", "NIST Guide to the SI"):
     assert marker.lower() in about.lower(), f"About page missing GEO trust context: {marker}"
 
+# All sample data, including dimensions and enum choices, must be present as
+# readable HTML rather than only the JavaScript-loading button payload.
+cases = json.loads((ROOT / "src" / "worked-cases.json").read_text(encoding="utf-8"))["cases"]
+for tool in tools:
+    related = [case for case in cases if case["slug"] == tool["slug"]]
+    if not related:
+        continue
+    source = (DIST / tool["slug"] / "index.html").read_text(encoding="utf-8")
+    fragments = re.findall(r'<details class="worked-inputs">(.*?)</details>', source, re.S)
+    assert len(fragments) == len(related), (tool["slug"], "missing sample inputs")
+    for fragment, case in zip(fragments, related):
+        for field in tool["inputs"]:
+            value = case["inputs"][field["key"]]
+            if field.get("options"):
+                display = next(o["label"] for o in field["options"] if o["value"] == value)
+            else:
+                suffix = {"L": " in", "P": ":12", "A": "°", "D": "%"}.get(field["kind"], "")
+                display = format(value, ".12g") + suffix
+            assert '<strong>' + html.escape(field["label"], quote=True) + ':</strong> ' + html.escape(display, quote=True) in fragment, (
+                case["id"], field["key"], "missing readable input")
+# Test the crawler auditor with deterministic fixtures without network calls.
+import importlib.util
+spec = importlib.util.spec_from_file_location("geo_audit", ROOT / "scripts" / "verify_geo_access.py")
+audit = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(audit)
+url = "https://woodlayout.com/"
+good = {
+    "status": 200, "url": url, "content_type": "text/html; charset=utf-8",
+    "x_robots_tag": "", "body": '<!doctype html><html><head><title>WoodLayout</title>'
+    '<link href="' + url + '" rel="canonical"><meta name="description" content="Free tools">'
+    '<meta name="robots" content="index,follow"></head><body><h1>WoodLayout</h1></body></html>'
+}
+assert audit.page_failure(good, url) is None
+for directive in ("noindex", "nosnippet", "none", "googlebot: noindex", "max-snippet: 0",
+                  "index, nosnippet", "INDEX, MAX-SNIPPET:0"):
+    assert audit.blocks_search_or_snippet(directive), directive
+    assert audit.page_failure(dict(good, x_robots_tag=directive), url), directive
+    assert audit.page_failure(dict(good, body=good["body"].replace("index,follow", directive)), url), directive
+for directive in ("index,follow", "max-snippet:-1", "max-snippet: 120", "noarchive"):
+    assert not audit.blocks_search_or_snippet(directive), directive
+assert audit.page_failure(dict(good, url=url + "other/"), url)
+assert audit.page_failure(dict(good, body=good["body"].replace("<h1>", "<h2>").replace("</h1>", "</h2>")), url)
+assert audit.page_failure(dict(good, body=good["body"].replace("name=\"description\"", "name=\"other\"")), url)
+assert audit.page_failure(dict(good, body=good["body"].replace("</head>", '<meta name="googlebot" content="nosnippet"></head>')), url)
+asset = {"status": 200, "url": url + "assets/style.css", "content_type": "text/css", "body": "body{color:#222}"}
+assert audit.asset_failure(asset, asset["url"], ("text/css",)) is None
+assert audit.asset_failure(dict(asset, body="  <!DOCTYPE html><html>blocked</html>"), asset["url"], ("text/css",))
+assert audit.asset_failure(dict(asset, content_type="text/html"), asset["url"], ("text/css",))
+assert audit.asset_failure(dict(asset, status=403), asset["url"], ("text/css",))
+assert audit.asset_failure(dict(asset, body=""), asset["url"], ("text/css",))
+print("PASS: complete HTML sample inputs and crawler-audit regression fixtures.")
+
 sitemap = ET.parse(DIST / "sitemap.xml")
 ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
 locs = [node.text for node in sitemap.findall(".//s:loc", ns)]

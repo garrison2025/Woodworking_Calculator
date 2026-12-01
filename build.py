@@ -421,6 +421,21 @@ def tool_page(t):
         condition = f' data-show-when="{esc(f["showWhen"])}"' if f.get("showWhen") else ""
         return f'<div class="field"{condition}><label for="{field_id}">{label}</label>{control}<small id="field-note-{esc(f["key"])}">{esc(note)}</small></div>'
     scenarios=CASES_BY_SLUG.get(t["slug"], [])
+    def readable_case_inputs(case):
+        # Make every value used in the checked scenario readable as HTML,
+        # not just a JSON payload on the example-loading button.
+        values = []
+        for field in t["inputs"]:
+            value = case["inputs"][field["key"]]
+            if field.get("options"):
+                display = next(option["label"] for option in field["options"]
+                               if option["value"] == value)
+            else:
+                units = {"L": " in", "P": ":12", "A": "°", "D": "%"}.get(field["kind"], "")
+                display = format(value, ".12g") + units
+            values.append('<li><strong>' + esc(field["label"]) + ':</strong> ' + esc(display) + '</li>')
+        return ('<details class="worked-inputs"><summary>Complete sample inputs (inches where applicable)</summary>'
+                '<ul>' + ''.join(values) + '</ul></details>')
     scenario_panel=(
         '<section class="worked-cases" id="worked-cases" aria-label="Reproducible dimension scenarios">'
         '<h3>Try a calculated measurement scenario</h3>'
@@ -434,6 +449,7 @@ def tool_page(t):
                  (" "+("in" if v["kind"]=="L" else "") if v["kind"] in ("L","N") else "")+'</b>'
                 for v in case["checks"])+'</p>'
             '<p class="worked-proof">'+esc(case["verification"])+'</p>'
+            +readable_case_inputs(case)+
             '<button class="btn secondary worked-apply" type="button" data-case-id="'+esc(case["id"])+
             '" data-case-name="'+esc(case["title"])+
             '" data-case-inputs="'+esc(json.dumps(case["inputs"],separators=(",",":")))+

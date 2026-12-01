@@ -35,7 +35,7 @@
       "keyword": "stud calculator",
       "volume": 3600,
       "kd": 1,
-      "desc": "Calculate centerline and face-edge stud cuts for a wall with one continuous slope, with plate deductions and a coordinate schedule.",
+      "desc": "Calculate rake wall stud lengths for sloped walls using pitch, spacing and plate deductions. View stud-face coordinates and export a cut schedule.",
       "inputs": [
         {
           "key": "length",
@@ -101,7 +101,7 @@
       "keyword": "framing calculator",
       "volume": 2400,
       "kd": 3,
-      "desc": "Compare multiple lumber lengths for studs, headers and sills with cut layouts, quoted purchase costs, SVG diagrams and CSV exports.",
+      "desc": "Lay out wall framing, door and window openings, studs, headers and sills. Compare lumber stock lengths and quoted costs; export SVG and CSV.",
       "inputs": [
         {
           "key": "length",
@@ -457,7 +457,7 @@
       "keyword": "deck board calculator",
       "volume": 6600,
       "kd": 12,
-      "desc": "Straight decking row count with exact board face edges, clear gaps, last rip and explicitly unverified stock-segment joints",
+      "desc": "Calculate deck board count, clear gaps and final rip width using actual board sizes. View the row layout and estimate stock pieces.",
       "inputs": [
         {
           "key": "width",
@@ -657,7 +657,7 @@
       "keyword": "crown molding calculator",
       "volume": 390,
       "kd": 9,
-      "desc": "Compound angle magnitudes and explicit inside/outside, left/right illustrative references with a typed CSV angle schedule",
+      "desc": "Calculate crown molding miter and bevel angles from spring angle and wall corner. Compare inside and outside corner geometry.",
       "inputs": [
         {
           "key": "spring",
@@ -735,7 +735,7 @@
       "keyword": "soffit calculator",
       "volume": 1600,
       "kd": 1,
-      "desc": "Datum-labelled eave section: roof fall, rafter underside, lining and signed fascia adjustment with a proportional cross-section",
+      "desc": "Calculate soffit drop from roof pitch, eave projection, rafter depth and lining thickness. View a measured eave cross-section.",
       "inputs": [
         {
           "key": "projection",
@@ -799,7 +799,7 @@
       "keyword": "kerf calculator",
       "volume": 210,
       "kd": 4,
-      "desc": "Kerf-bending flat-stock trial plan with continuous-web and nonoverlap checks, saw-mouth extents and a depth-profile drawing",
+      "desc": "Estimate kerf bending cut count, spacing and depth from bend radius, stock thickness and retained web. Check the flat-stock trial layout.",
       "inputs": [
         {
           "key": "radius",
@@ -1040,7 +1040,7 @@
       "keyword": "rise and run",
       "volume": 1300,
       "kd": 20,
-      "desc": "Convert a measured vertical rise and horizontal run into slope angle, true diagonal length, pitch per 12 and percent grade.",
+      "desc": "Convert rise and run to slope angle, pitch per 12, percent grade and diagonal length. Calculate from measured vertical and horizontal distances.",
       "inputs": [
         {
           "key": "rise",
@@ -1055,9 +1055,9 @@
           "kind": "L"
         }
       ],
-      "formula": "slope=rise/run; angle=atan(slope); length=hypot(rise,run)",
-      "example": "36 in rise / 72 in run = 6:12, 26.565°",
-      "limit": "Run must be nonzero",
+      "formula": "Slope = vertical rise/horizontal run; angle = atan(slope) in degrees; pitch per 12 = 12×slope; grade (%) = 100×slope; diagonal length = hypot(rise, run).",
+      "example": "With 36 in vertical rise and 72 in horizontal run, slope = 36/72 = 0.5, pitch = 6:12, grade = 50%, angle ≈ 26.565° and diagonal length ≈ 80.498 in. The horizontal run is not the sloping tape length.",
+      "limit": "Horizontal run must be positive and large enough for a finite result. Zero rise is allowed. This is a dimensional converter, not structural roof or stair design.",
       "status": "BETA_NO_INDEX",
       "guidance": [
         {
@@ -1082,7 +1082,7 @@
       "keyword": "deck estimator",
       "volume": 3600,
       "kd": 15,
-      "desc": "Estimate deck boards, butt joints and fasteners. Model joist centers only from a maximum spacing you have independently verified.",
+      "desc": "Estimate deck boards, modeled joist centers, butt joints, fasteners and quoted material costs. Export a dimensional reference takeoff.",
       "inputs": [
         {
           "key": "width",
@@ -1214,7 +1214,7 @@
         }
       ],
       "formula": "Rows = ceil((coverage+gap)/(board face width+gap)); final rip = coverage−(rows−1)×(face width+gap). Fixed OC: joist centers start at 0, advance by the entered interval and end at the measured far edge with a shorter final bay if necessary. Optional equalized layout: bays = ceil(measured first-to-last joist center distance ÷ independently verified maximum OC); actual uniform OC = distance ÷ bays (never greater than the verified maximum); centers = 0, actual OC, ... end. Both modes are arithmetic plans and do not specify allowable spacing under any code or manufacturer instruction. With the selected modeled joist center references, each board segment ends at the farthest joist center reachable within purchased stock length, unless the final deck end is reachable. Every supported piece consumes one stock board; no offcut reuse. By default seams repeat across rows; the optional alternate mode uses forward and reverse joist-center chains only when they differ. Fastening contact count = decking rows × (joist references + number of butt seams per row), counting each of the TWO stock pieces at a shared butt seam separately. Requested fasteners = fastening contacts × user-entered fasteners per contact; supplier packs = ceil(requested fasteners / supplier pack size). Decking purchase cost = (stock boards with allowance) × per-board quote; fastener purchase cost = packs × pack quote. A 0 price means NOT QUOTED, never free stock. Costs only total once every needed component has a quote. Optional seam end gap g splits board-end cuts around each measured joist CENTER (x): first end x-g/2, next start x+g/2. For face width w, nominal equal end-face overlap=(w-g)/2; physical cut lengths plus joint gaps must equal row deck lengths. Optional nonstructural full-width joist purchase: joistGridCount = the selected modeled joist centers including both endpoints. When a real joist stock length is supplied, every straight joist requires one whole stock bar with cut length equal to entered deck WIDTH, with optional reserve ceil(count×(1+waste%)); one-bar offcut=(purchasedLength−deckWidth). Joist price joins the total only if quoted. A missing joist quote prevents displaying a complete priced materials total, not a misleading partial total.",
-      "example": "For a 120 × 144 in deck using 5.5 in boards and 0.125 in gaps, 16 in joist centers and 100 in stock: 22 rows with a 1.875 in final rip each receive a 96 in and 48 in segment, joined at the 96 in joist center reference. This gives 44 stock boards before allowance, not a 100 in/44 in unsupported joint. Optional 120-in full-width joist cuts from 144-in purchased joist stock yield 10 straight references on a 144-in deck length with 16-in OC stations (0 through 144), a 24-in offcut per used joist and 11 purchased sticks at 10% reserve. This is NOT a structural joist takeoff or code-compliant fastening plan. For the optional **equalized** joist center layout, a 140 in first-to-last center distance and an independently verified maximum OC of 16 in produce 9 bays, 10 stations and 15.55555556 in theoretical equal OC (exported center coordinates rounded to 1e-8 in). This is not proof 16 in is permitted for the actual deck.",
+      "example": "For a 120 × 144 in deck using 5.5 in boards and 0.125 in gaps, 16 in joist centers and 100 in stock: 22 rows with a 1.875 in final rip each receive a 96 in and 48 in segment, joined at the 96 in joist center reference. This gives 44 stock boards before allowance, not a 100 in/44 in unsupported joint. Optional 120-in full-width joist cuts from 144-in purchased joist stock yield 10 straight references on a 144-in deck length with 16-in OC stations (0 through 144), a 24-in offcut per used joist and 11 purchased sticks at 10% reserve. This is NOT a structural joist takeoff or code-compliant fastening plan. For the optional equalized joist center layout, a 140 in first-to-last center distance and an independently verified maximum OC of 16 in produce 9 bays, 10 stations and 15.55555556 in theoretical equal OC (exported center coordinates rounded to 1e-8 in). This is not proof 16 in is permitted for the actual deck.",
       "limit": "Rectangular straight-deck reference geometry only. Segment butt joints are constrained to entered joist CENTERLINES, not validated bearing widths, joint reinforcement, double-joist blocking or fastening. By default all rows use identical, unstaggered joints; optional alternating seam-center chains are available when physically different, but neither pattern is an approved construction plan. No offcut reuse, structural span approval, load rating, board defects, ledger design or footing calculations. Fastener quantities are a user-controlled arithmetic planning assumption, not a prescribed fastening pattern or building-code recommendation. Each butt seam creates two piece-to-joist contacts on the same single joist centerline; this does not verify that the joist can actually bear both ends. The board segment estimate does not charge saw kerf, trimming, defects, delivery or tax; optional full-width straight joist purchasing is provided ONLY when measured stock length is supplied; this is not sizing or structural span design. Currency is a label only with no automatic exchange conversion. Alternate seam mode is only a measured joist-CENTER proposal; different seam stations are reported only when actually obtained. No butt joint support or staggered installation pattern is structurally approved. Optional positive butt gap uses square board-end cuts centered about the measured joist face. Joist-face overlap is a flat 1D geometric quantity, not rated bearing: lateral placement, actual fastening, edge-distance, blocking, material grade and local requirements must be reviewed on site. Equalized layout only divides the user's measured FIRST-to-LAST reference-center distance by an independently confirmed maximum OC. It does not choose that maximum or certify decking suitability, material grade, structural span, fastening, beam/ledger/post/footing loads, bearing or code adoption. The exported center stations are rounded; verify measured reference lines on site.",
       "status": "BETA_NO_INDEX",
       "guidance": [
@@ -1276,7 +1276,7 @@
       "keyword": "segmented bowl calculator",
       "volume": 260,
       "kd": 17,
-      "desc": "Tapered polygon rings, per-ring miter cuts, accurate chord faces, stack heights and optional rough stock allowances with numeric SVG/CSV exports.",
+      "desc": "Calculate segmented bowl ring angles, chord lengths and ring stack dimensions. Estimate rough blanks for each tapered polygon ring.",
       "inputs": [
         {
           "key": "outer",
@@ -1727,7 +1727,7 @@
       "keyword": "wall stud calculator",
       "volume": 2400,
       "kd": 11,
-      "desc": "Calculate wall stud count, end-center positions and cut lengths with a nominal on-center grid or a guaranteed maximum-OC equalized layout.",
+      "desc": "Calculate wall stud count, cut length and on-center positions. Preserve a nominal stud grid or equalize bays within a maximum spacing.",
       "inputs": [
         {
           "key": "length",
@@ -1777,7 +1777,7 @@
         }
       ],
       "formula": "Nominal mode: centers at regular OC multiples with a mandatory far-end center; overlapping near-end face is omitted. Maximum mode: equalize ceil(wall length ÷ maximum OC) bays, retaining both end centers; reject face overlaps. Cut = gross height − combined plate deduction.",
-      "example": "120 in between end stud centers at 16 in OC gives 9 centers; 96 in gross height minus 4.5 in plates gives 91.5 in cut length.",
+      "example": "For 120 in between end stud centers, nominal 16 in OC gives 9 stud centers; 96 in gross height minus 4.5 in plates gives 91.5 in cut length. For a 161 in run with 1.5 in faces and maximum 16 in OC, equalized mode uses 11 bays and 12 studs at about 14.636 in OC. Nominal mode instead retains the 16 in reference grid and ends with a 17 in bay after omitting an overlapping near-end stud. Verify sheathing support separately.",
       "limit": "Centers are between the two end reference centers (faces extend beyond). Equalized maximum OC is geometry only, not a code or panel-seam/fastening approval. Check sheathing module, local building rules, openings and measured physical dimensions separately.",
       "status": "BETA_NO_INDEX",
       "guidance": [
@@ -1909,7 +1909,7 @@
       "keyword": "gable roof calculator",
       "volume": 170,
       "kd": 4,
-      "desc": "Estimate gable roof area, half-span rise and sloped lengths with a uniform eave overhang; export the geometry as SVG or CSV.",
+      "desc": "Calculate gable roof surface area, rise and slope length from building width, length, roof pitch and uniform overhang. View the measured geometry.",
       "inputs": [
         {
           "key": "width",
@@ -1936,8 +1936,8 @@
           "kind": "L"
         }
       ],
-      "formula": "line=hypot(halfspan,halfspan×pitch/12); area=2×line×effective length",
-      "example": "A symmetric gable has two matching roof planes",
+      "formula": "Horizontal half-span run = building width/2 + uniform overhang; rise = run × pitch/12; slope length = hypot(run, rise). Effective roof length = building length + 2×overhang. Total roof surface = 2×slope length×effective roof length; divide square inches by 144 for square feet.",
+      "example": "For a 216 in (18 ft) wide and 336 in (28 ft) long building, a 12 in overhang on all sides and a 9:12 pitch give a 120 in horizontal half-span, 90 in rise, 150 in slope length and 360 in effective roof length. Total roof area = 2×150×360/144 = 750 ft², before waste or penetrations.",
       "limit": "Dormers, valleys and waste excluded",
       "status": "BETA_NO_INDEX",
       "guidance": [
@@ -2027,7 +2027,7 @@
       "keyword": "cross brace angle calculator",
       "volume": 90,
       "kd": 11,
-      "desc": "True-scale diagonal brace centerline with along-the-brace end setbacks, exact X/Y cut endpoint coordinates, CSV schedule and proportional SVG.",
+      "desc": "Calculate cross brace angle, diagonal length and end setbacks. View exact cut-end coordinates in a proportional drawing and CSV schedule.",
       "inputs": [
         {
           "key": "width",
@@ -2325,7 +2325,7 @@
       "keyword": "roof sheathing calculator",
       "volume": 590,
       "kd": 3,
-      "desc": "Rectangular single-slope roof sheathing grid with complete sheet start/end cuts, per-sheet scrap and independent stock-area conservation",
+      "desc": "Estimate roof sheathing sheets, panel cuts and offcuts for a single-slope roof. Check stock area against the measured roof surface.",
       "inputs": [
         {
           "key": "width",
@@ -2433,7 +2433,7 @@
       "keyword": "fence post calculator",
       "volume": 880,
       "kd": 16,
-      "desc": "End-center-to-end-center fence post layout with physical left/right post faces, true outside length and clear-bay conservation",
+      "desc": "Calculate fence post count, on-center spacing and clear bays from the distance between end post centers and actual post width.",
       "inputs": [
         {
           "key": "length",
@@ -2482,7 +2482,7 @@
       "volume": 260,
       "kd": 11,
       "status": "BETA_NO_INDEX",
-      "desc": "One-turn spiral stair plan geometry with count-correct wedge treads, walk-line arc going, straight chords, height schedule and proportional top view.",
+      "desc": "Calculate spiral staircase tread angles, walk-line going, riser height and wedge geometry. View a measured plan and height schedule.",
       "inputs": [
         {
           "key": "totalRise",
@@ -2897,7 +2897,7 @@
       "volume": 90,
       "kd": 10,
       "status": "BETA_NO_INDEX",
-      "desc": "Straight-taper polygon stave geometry: actual top/bottom chords, distinct corner-edge and face slant, angles, and rough blank dimensions.",
+      "desc": "Calculate tapered barrel stave widths, corner lengths and face angles from polygon diameters and height. Estimate rough blank dimensions.",
       "inputs": [
         {
           "key": "topCornerDiameter",
