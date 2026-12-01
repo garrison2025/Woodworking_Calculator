@@ -20,7 +20,9 @@ test("privacy page discloses email-provider processing and no website uploads",(
   assert.match(privacy,/contact@woodlayout\.com/);
   assert.match(privacy,/receiving mailbox provider/);
   assert.match(privacy,/not currently run analytics/);
-  assert.match(privacy,/no measurements are uploaded/);
+  assert.match(privacy,/does not upload measurements to WoodLayout/);
+  assert.match(privacy,/Adsterra Social Bar/);
+  assert.match(privacy,/not isolated from displayed inputs/);
 });
 test("contact metadata, robots release gate and all tool links stay intact",()=>{
   assert.match(contact,/<title>Contact \| WoodLayout<\/title>/);
