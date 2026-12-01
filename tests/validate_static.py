@@ -329,6 +329,9 @@ for marker in ('id="home-method-title"', '<ol class="home-method-steps">',
                'https://www.nist.gov/pml/special-publication-811/nist-guide-si-appendix-b-conversion-factors'):
     if marker not in home_source:
         errors.append("Homepage answer/source structure missing: "+marker)
+for p in [*pages, dist/"404.html"]:
+    if "bauval.org/14/" in p.read_text(encoding="utf8"):
+        errors.append(f"{p}: Adsterra script must not load in preview")
 print("Preview static checks:",len(pages),"HTML pages;",len(active),"tool pages;",len(hold),"P2 held;",len(research_rows),"keyword rows validated")
 if errors:
     for e in errors:print("FAIL:",e)
