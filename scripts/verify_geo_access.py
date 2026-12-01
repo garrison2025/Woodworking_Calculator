@@ -139,8 +139,8 @@ class SearchMetadata(HTMLParser):
             self.title += 1
 
 def blocks_search_or_snippet(directives):
-    return bool(re.search(r"(?:^|[\\s,;:])(?:noindex|nosnippet|none)(?=$|[\\s,;])"
-                          r"|max-snippet\\s*:\\s*0(?=$|[\\s,;])",
+    return bool(re.search(r"(?:^|[\s,;:])(?:noindex|nosnippet|none)(?=$|[\s,;])"
+                          r"|max-snippet\s*:\s*0(?=$|[\s,;])",
                           directives, re.I))
 
 def page_failure(result, canonical):
@@ -181,7 +181,7 @@ def asset_failure(result, url, accepted_types):
     if not any(t in result.get("content_type", "").lower() for t in accepted_types):
         return "unexpected resource MIME type"
     body = result.get("body", "")
-    if not body.strip() or re.search(r"^\\s*(?:<!doctype html|<html)", body, re.I):
+    if not body.strip() or re.search(r"^\s*(?:<!doctype html|<html)", body, re.I):
         return "empty resource or HTML challenge instead of static resource"
     return None
 
