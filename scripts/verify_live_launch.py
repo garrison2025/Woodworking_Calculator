@@ -187,6 +187,17 @@ def audit(base: str, mode: str, pages_origin: str | None = None,
                   'Wood<span>Layout</span>' in body and
                   p.title.endswith(" | WoodLayout"),
                   path + ": deployed WoodLayout navigation logo/brand differs from source")
+        if verify_source_parity and origin == "https://woodlayout.com":
+            ad = '<script data-cfasync="false" src="https://bauval.org/14/00b1d7e6379d5f6bc03c37c674fd54c4"></script>'
+            ad_enabled = mode == "production" and (path == "/" or path in TOOL_PATHS or path in CATEGORIES)
+            results["source_parity_checks"] += 1
+            # Verify delivered HTML without executing ads or generating impressions.
+            if ad_enabled:
+                check(body.count(ad) == 1 and body.count("bauval.org/14/") == 1 and
+                      body.rstrip().endswith(ad+"</body></html>"),
+                      path + ": exact Social Bar snippet missing, duplicated or misplaced")
+            else:
+                check("bauval.org/14/" not in body, path + ": unexpected Social Bar")
         approved = path in index_routes
         check(bool(p.meta.get("description", "").strip()), path + ": missing meta description")
         check(len(p.title.strip()) <= 60,
