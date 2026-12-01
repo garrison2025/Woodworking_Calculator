@@ -196,6 +196,20 @@ for path in sorted(expected_urls):
     if "\n"+path+"\n"+nonindex in headers:
         errors.append("Approved URL has obsolete path-scoped HTTP noindex: "+path)
 
+# Exact owner-supplied snippet is the last tag on production content pages.
+ad = '<script data-cfasync="false" src="https://bauval.org/14/00b1d7e6379d5f6bc03c37c674fd54c4"></script>'
+ad_expected = os.environ.get("EXPECT_ADSTERRA", "1" if base == "https://woodlayout.com" else "0") == "1"
+ad_routes = {"/"} | category_urls | {"/"+t["slug"]+"/" for t in published}
+for p in [*pages, dist/"404.html"]:
+    path = "/404/" if p.name == "404.html" else "/" if p.parent == dist else "/"+p.parent.relative_to(dist).as_posix()+"/"
+    body = p.read_text(encoding="utf8")
+    if ad_expected and path in ad_routes:
+        if body.count(ad) != 1 or not body.endswith(ad+"</body></html>") or body.count("bauval.org/14/") != 1:
+            errors.append(path+": missing, duplicated or misplaced Adsterra Social Bar")
+    elif "bauval.org/14/" in body:
+        errors.append(path+": unexpected advertisement")
+if len(ad_routes) != 38:
+    errors.append("Adsterra content scope must be 38 existing pages")
 if errors:
     for e in errors:print("FAIL:",e)
     raise SystemExit(1)
