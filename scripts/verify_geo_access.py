@@ -11,6 +11,7 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from html.parser import HTMLParser
 
 ROOT = Path(__file__).resolve().parents[1]
 REGISTRY = json.loads((ROOT / "src" / "tools.json").read_text(encoding="utf-8"))
@@ -69,7 +70,7 @@ def fetch(url: str, user_agent: str):
                 "status": response.status,
                 "url": response.geturl(),
                 "content_type": response.headers.get("Content-Type", ""),
-                "x_robots_tag": response.headers.get("X-Robots-Tag", ""),
+                "x_robots_tag": ", ".join(response.headers.get_all("X-Robots-Tag", [])),
                 "body": body,
             }
     except urllib.error.HTTPError as exc:
@@ -77,7 +78,7 @@ def fetch(url: str, user_agent: str):
         return {
             "status": exc.code, "url": exc.geturl(),
             "content_type": exc.headers.get("Content-Type", ""),
-            "x_robots_tag": exc.headers.get("X-Robots-Tag", ""),
+            "x_robots_tag": ", ".join(exc.headers.get_all("X-Robots-Tag", [])),
             "body": body,
         }
     except Exception as exc:
@@ -111,21 +112,77 @@ def groups(text: str):
         result.append(current)
     return result
 
+class SearchMetadata(HTMLParser):
+    """Read actual HTML tags rather than matching an assumed attribute order."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.canonicals = []
+        self.robots = []
+        self.description = []
+        self.h1 = 0
+        self.title = 0
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "link" and "canonical" in (a.get("rel") or "").lower().split():
+            self.canonicals.append(a.get("href"))
+        if tag == "meta":
+            name = (a.get("name") or "").lower()
+            if name in {"robots", "googlebot", "bingbot", "oai-searchbot",
+                        "claude-searchbot", "perplexitybot"}:
+                self.robots.append(a.get("content") or "")
+            if name == "description":
+                self.description.append(a.get("content") or "")
+        if tag == "h1":
+            self.h1 += 1
+        if tag == "title":
+            self.title += 1
+
+def blocks_search_or_snippet(directives):
+    return bool(re.search(r"(?:^|[\\s,;:])(?:noindex|nosnippet|none)(?=$|[\\s,;])"
+                          r"|max-snippet\\s*:\\s*0(?=$|[\\s,;])",
+                          directives, re.I))
+
 def page_failure(result, canonical):
     if result.get("status") != 200:
         return f"HTTP {result.get('status')}: {result.get('error', '')}"
-    if urllib.parse.urlparse(result.get("url", "")).netloc != "woodlayout.com":
-        return "redirected away from canonical host: " + result.get("url", "")
-    if "noindex" in result.get("x_robots_tag", "").lower():
-        return "HTTP X-Robots-Tag contains noindex"
+    if result.get("url") != canonical:
+        return "response URL differs from canonical: " + result.get("url", "")
+    if blocks_search_or_snippet(result.get("x_robots_tag", "")):
+        return "HTTP X-Robots-Tag blocks indexing or snippets"
+    if "text/html" not in result.get("content_type", "").lower():
+        return "response is not HTML"
     body = result.get("body", "")
-    lower = body.lower()
-    if any(marker in lower for marker in CHALLENGE_MARKERS):
+    if any(marker in body.lower() for marker in CHALLENGE_MARKERS):
         return "Cloudflare or bot challenge content returned instead of the page"
-    if "<h1" not in lower or "<title>" not in lower:
-        return "HTML response is missing a readable title or H1"
-    if f'<link rel="canonical" href="{canonical}">' not in body:
-        return "canonical link does not match the requested production URL"
+    metadata = SearchMetadata()
+    metadata.feed(body)
+    if metadata.title != 1 or metadata.h1 != 1:
+        return "HTML response must include one title and one H1"
+    if metadata.canonicals != [canonical]:
+        return "canonical link is missing, duplicated or does not match production URL"
+    if len(metadata.description) != 1 or not metadata.description[0].strip():
+        return "missing or duplicated meta description"
+    if any(blocks_search_or_snippet(value) for value in metadata.robots):
+        return "HTML robots directive blocks indexing or snippets"
+    return None
+
+ASSET_SAMPLES = [
+    ("/assets/style.css", ("text/css",)),
+    ("/assets/app.mjs", ("javascript", "ecmascript")),
+    ("/logo-mark.svg", ("image/svg+xml",)),
+]
+
+def asset_failure(result, url, accepted_types):
+    if result.get("status") != 200:
+        return f"HTTP {result.get('status')}: {result.get('error', '')}"
+    if result.get("url") != url:
+        return "resource redirects away from expected URL"
+    if not any(t in result.get("content_type", "").lower() for t in accepted_types):
+        return "unexpected resource MIME type"
+    body = result.get("body", "")
+    if not body.strip() or re.search(r"^\\s*(?:<!doctype html|<html)", body, re.I):
+        return "empty resource or HTML challenge instead of static resource"
     return None
 
 def main():
@@ -144,6 +201,7 @@ def main():
         "failures": [],
         "route_results": [],
         "bot_results": [],
+        "asset_results": [],
         "scope_note": (
             "HTTP User-Agent checks verify public responses, not crawler identity or source IP. "
             "Confirm official IP verification and Cloudflare AI Crawler policies separately."
@@ -214,6 +272,25 @@ def main():
                     item["bot"] + " on " + item["route"] + ": " + item["failure"]
                 )
 
+    # Crawlers must also be able to fetch the same CSS, JS and image assets
+    # as people. A readable HTML shell alone is not a sufficient GEO check.
+    def check_asset(sample):
+        name, user_agent, route, accepted_types = sample
+        result = fetch(base + route, user_agent)
+        failure = asset_failure(result, base + route, accepted_types)
+        return {"bot": name, "route": route, "status": result.get("status"),
+                "content_type": result.get("content_type"), "failure": failure}
+
+    asset_samples = [(name, ua, route, types)
+                     for name, ua, _ in BOT_SAMPLES
+                     for route, types in ASSET_SAMPLES]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+        for item in pool.map(check_asset, asset_samples):
+            report["asset_results"].append(item)
+            if item["failure"]:
+                report["failures"].append(
+                    f"{item['bot']} on {item['route']}: {item['failure']}")
+
     report["passed"] = not report["failures"]
     Path(args.report).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     if report["failures"]:
@@ -222,7 +299,7 @@ def main():
         raise SystemExit(1)
     print(
         f"PASS: {len(ROUTES)} canonical pages, robots.txt, sitemap, llms.txt and "
-        f"{len(BOT_SAMPLES)} AI/search user-agent requests returned readable production content."
+        f"{len(BOT_SAMPLES)} AI/search HTML user-agent samples and {len(asset_samples)} asset requests passed."
     )
     print(report["scope_note"])
 
