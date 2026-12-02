@@ -1,0 +1,35 @@
+name: Adsterra delivery diagnostic
+on:
+  push:
+    branches: [fix/adsterra-live-delivery-20261202]
+    paths: [.github/workflows/ad-delivery-diagnostic.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Inspect live HTML without executing ads
+        run: |
+          python3 - <<'PY'
+          from urllib.request import urlopen, Request
+          from html.parser import HTMLParser
+          from urllib.parse import urlsplit
+          import json
+          class Tags(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.scripts=[]
+              def handle_starttag(self,tag,attrs):
+                  if tag=="script":
+                      self.scripts.append(dict(attrs))
+          for route in ["/","/deck-board-calculator/","/privacy/"]:
+              for ua in ["Woodworking-Launch-Audit/1.0","Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36"]:
+                  req=Request("https://woodlayout.com"+route,headers={"User-Agent":ua,"Accept-Encoding":"identity","Cache-Control":"no-cache"})
+                  with urlopen(req,timeout=15) as res:
+                      body=res.read().decode("utf-8","replace")
+                      parser=Tags(); parser.feed(body)
+                      print(json.dumps({"route":route,"ua":ua,"status":res.status,"cf_cache_status":res.headers.get("CF-Cache-Status"),"csp":res.headers.get_all("Content-Security-Policy"),"scripts":[{k:v for k,v in s.items() if k in {"src","type","data-cfasync","async","defer"}} for s in parser.scripts],"tail":body[-1800:],"bauval_count":body.count("bauval.org/14/"),"new_privacy": "Third-party scripts execute in the page context" in body},ensure_ascii=False))
+          PY
