@@ -158,6 +158,27 @@ def fake_site(mode, broken=None, source_sync=False):
 
 
 class LiveAuditTests(unittest.TestCase):
+    def test_social_bar_exact_tag_and_observed_cloudflare_beacon(self):
+        tag = launch.SOCIAL_BAR_TAG
+        beacon = ('<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" '
+                  'data-cf-beacon=\'{"version":"2024.11.0"}\' crossorigin="anonymous"></script>')
+        decoder = '<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script>'
+        def page(suffix):
+            return '<html><head><title>Test</title></head><body><footer></footer>' + suffix + '</body></html>'
+        for suffix in (tag, tag + beacon + "\n", tag + decoder + beacon + "\n"):
+            self.assertIsNone(launch.social_bar_failure(page(suffix), True))
+        self.assertIsNone(launch.social_bar_failure(page(beacon), False))
+        for suffix in ("", beacon, tag + tag,
+                       tag.replace('data-cfasync="false"', 'data-cfasync="true"'),
+                       tag.replace('src="', 'type="text/plain" src="'),
+                       tag + '<script src="https://other.example/script.js"></script>',
+                       tag + '<p>Unexpected trailing content</p>',
+                       tag + beacon.replace('static.cloudflareinsights.com', 'unrelated.example')):
+            self.assertIsNotNone(launch.social_bar_failure(page(suffix), True), suffix)
+        self.assertIsNotNone(launch.social_bar_failure(page(tag), False))
+        self.assertIsNotNone(launch.social_bar_failure('<html><head>' + tag + '</head><body></body></html>', True))
+        self.assertIsNotNone(launch.social_bar_failure(page('<!--' + tag + '-->'), True))
+
     def test_scope_and_launchable_routes(self):
         self.assertEqual(len(launch.ALL_PAGES), 42)
         self.assertEqual(len(launch.expected_index_routes()), 42)

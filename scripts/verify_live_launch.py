@@ -11,6 +11,7 @@ import argparse
 from datetime import datetime, timezone
 import html.parser
 import json
+import re
 from pathlib import Path
 import sys
 from urllib.error import HTTPError, URLError
@@ -30,6 +31,64 @@ CATEGORIES = {
 OTHER = {"/", "/about/", "/contact/", "/privacy/", "/terms/"}
 ALL_PAGES = OTHER | TOOL_PATHS | set(CATEGORIES)
 assert len(ALL_PAGES) == 42
+
+SOCIAL_BAR_SRC = "https://bauval.org/14/00b1d7e6379d5f6bc03c37c674fd54c4"
+SOCIAL_BAR_TAG = '<script data-cfasync="false" src="' + SOCIAL_BAR_SRC + '"></script>'
+SOCIAL_BAR_ROUTES = {"/"} | TOOL_PATHS | set(CATEGORIES)
+assert len(SOCIAL_BAR_ROUTES) == 38
+
+class ScriptAttributes(html.parser.HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.scripts = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "script":
+            self.scripts.append(dict(attrs))
+
+
+def social_bar_failure(body: str, expected: bool):
+    """Require the original tag, allowing only observed Cloudflare tail scripts.
+
+    The static release validator still requires the exact final source tag.
+    Cloudflare injects Web Analytics after that tag at its edge. Accept that
+    narrow transformation, not arbitrary scripts/content or missing ads.
+    """
+    parser = ScriptAttributes()
+    parser.feed(body)
+    ads = [a for a in parser.scripts if a.get("src") == SOCIAL_BAR_SRC]
+    if not expected:
+        return "unexpected Social Bar" if "bauval.org/14/" in body else None
+    if not ads:
+        return "Social Bar script missing from delivered HTML"
+    if len(ads) != 1 or body.count("bauval.org/14/") != 1:
+        return "Social Bar duplicated"
+    if ads[0].get("data-cfasync") != "false" or body.count(SOCIAL_BAR_TAG) != 1:
+        return "Social Bar original tag or Rocket Loader opt-out changed"
+    before, tail = body.split(SOCIAL_BAR_TAG, 1)
+    if not re.search(r"<body(?:\s[^>]*)?>", before, re.I) or "</body>" in before.lower():
+        return "Social Bar not in the body"
+    # A live response may contain the known Cloudflare beacon and email
+    # decoder. Do not accept arbitrary trailing executable or HTML content.
+    while True:
+        tail = tail.lstrip()
+        if re.fullmatch(r"</body>\s*</html>\s*", tail, re.I):
+            return None
+        match = re.match(r"<script\b[^>]*>\s*</script>", tail, re.I)
+        if not match:
+            return "unexpected content after Social Bar"
+        suffix = ScriptAttributes()
+        suffix.feed(match.group(0))
+        if len(suffix.scripts) != 1:
+            return "invalid trailing script"
+        a = suffix.scripts[0]
+        src = a.get("src", "")
+        beacon = (re.fullmatch(r"https://static\.cloudflareinsights\.com/beacon\.min\.js(?:/[A-Za-z0-9]+)?", src)
+                  and bool(a.get("data-cf-beacon")))
+        email_decoder = re.fullmatch(r"/cdn-cgi/scripts/[A-Za-z0-9]+/cloudflare-static/email-decode\.min\.js", src)
+        if not (beacon or email_decoder):
+            return "unexpected trailing script after Social Bar"
+        tail = tail[match.end():]
 
 
 class Head(html.parser.HTMLParser):
@@ -188,16 +247,11 @@ def audit(base: str, mode: str, pages_origin: str | None = None,
                   p.title.endswith(" | WoodLayout"),
                   path + ": deployed WoodLayout navigation logo/brand differs from source")
         if verify_source_parity and origin == "https://woodlayout.com":
-            ad = '<script data-cfasync="false" src="https://bauval.org/14/00b1d7e6379d5f6bc03c37c674fd54c4"></script>'
-            ad_enabled = mode == "production" and (path == "/" or path in TOOL_PATHS or path in CATEGORIES)
+            ad_enabled = mode == "production" and path in SOCIAL_BAR_ROUTES
             results["source_parity_checks"] += 1
             # Verify delivered HTML without executing ads or generating impressions.
-            if ad_enabled:
-                check(body.count(ad) == 1 and body.count("bauval.org/14/") == 1 and
-                      body.rstrip().endswith(ad+"</body></html>"),
-                      path + ": exact Social Bar snippet missing, duplicated or misplaced")
-            else:
-                check("bauval.org/14/" not in body, path + ": unexpected Social Bar")
+            ad_failure = social_bar_failure(body, ad_enabled)
+            check(ad_failure is None, path + ": " + (ad_failure or "Social Bar delivery OK"))
         approved = path in index_routes
         check(bool(p.meta.get("description", "").strip()), path + ": missing meta description")
         check(len(p.title.strip()) <= 60,

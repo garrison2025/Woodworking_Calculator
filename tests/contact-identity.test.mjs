@@ -19,7 +19,8 @@ test("contact page provides the owner's accessible real mailto link",()=>{
 test("privacy page discloses email-provider processing and no website uploads",()=>{
   assert.match(privacy,/contact@woodlayout\.com/);
   assert.match(privacy,/receiving mailbox provider/);
-  assert.match(privacy,/not currently run analytics/);
+  assert.match(privacy,/does not operate its own analytics backend/);
+  assert.match(privacy,/Cloudflare Web Analytics/);
   assert.match(privacy,/does not upload measurements to WoodLayout/);
   assert.match(privacy,/Adsterra Social Bar/);
   assert.match(privacy,/not isolated from displayed inputs/);
