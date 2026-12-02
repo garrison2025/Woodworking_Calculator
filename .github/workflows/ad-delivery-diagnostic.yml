@@ -14,6 +14,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Test regression fixtures
         run: python3 -m unittest discover -s tests -p test_live_launch_audit.py -v
+      - name: Validate updated privacy disclosure and exact static ad placement
+        run: |
+          python3 build.py
+          node --test tests/contact-identity.test.mjs
+          python3 tests/validate_static.py
+          CF_PAGES=1 CF_PAGES_BRANCH=main python3 build.py
+          EXPECTED_RELEASE_ORIGIN=https://woodlayout.com python3 tests/validate_release.py
       - name: Verify all live pages and original ad tag without executing ads
         run: python3 scripts/verify_live_launch.py --base https://woodlayout.com --mode production --pages-origin https://woodworking-calculator.pages.dev --verify-source-parity --report live-ad-audit.json
       - name: Retain live audit
