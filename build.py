@@ -633,6 +633,7 @@ def tool_page(t):
            '<button id="diagram-find-row" type="button">Show matching schedule row ↗</button>'
            '</div>'
            '<div class="diagram-tools"><button type="button" class="btn subtle" id="download-svg">↓ Save SVG</button><button type="button" class="btn subtle" id="print-sheet">⎙ Print / PDF</button></div>'
+           + ('<section class="marking-template-controls local-projects"><h3>Nominal-scale marking template</h3><p>Independent multi-page HTML reference, not a physically verified template. Measure both axes on each printed page.</p><label for="template-paper">Paper size</label><select id="template-paper"><option value="A4">A4</option><option value="Letter">US Letter</option></select><button type="button" class="btn secondary" id="download-marking-template">Save printable marking template</button></section>' if t["slug"] in ("hole-spacing-calculator","shelf-spacing-calculator","kerf-bending-calculator") else "") +
            '<p class="print-advice">Print / PDF includes the complete measurement schedule, including rows on other screen pages, plus two physical calibration rulers. Use 100% / Actual size and check both with a real ruler; the geometry diagram itself is NOT a 1:1 template. Printed schedules may span many sheets.</p>'
            '<section id="print-calibration" class="print-calibration" aria-label="Printed ruler calibration check">'
            '<h3>Physical print scale check</h3>'
@@ -953,6 +954,7 @@ def build():
     shutil.copyfile(ROOT/"src"/"home.mjs",assets/"home.mjs")
     shutil.copyfile(ROOT/"src"/"measurement-links.mjs",assets/"measurement-links.mjs")
     shutil.copyfile(ROOT/"src"/"length-entry.mjs",assets/"length-entry.mjs")
+    shutil.copyfile(ROOT/"src"/"print-templates.mjs",assets/"print-templates.mjs")
     shutil.copyfile(ROOT/"src"/"measurement-files.mjs",assets/"measurement-files.mjs")
     shutil.copyfile(ROOT/"src"/"calcs.mjs",assets/"calcs.mjs")
     shutil.copyfile(ROOT/"src"/"cut-list.mjs",assets/"cut-list.mjs")

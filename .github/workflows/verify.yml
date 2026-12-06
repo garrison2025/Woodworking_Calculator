@@ -161,7 +161,7 @@ jobs:
               print(f"Live woodlayout.com acceptance attempt {attempt}/6", flush=True)
               result = subprocess.run(args, check=False)
               if result.returncode == 0:
-                  print("Verified: 42 live pages + 31 current config objects + 31 live forms + 11 current source assets.", flush=True)
+                  print("Verified: 42 live pages + 31 current config objects + 31 live forms + current source assets.", flush=True)
                   raise SystemExit(0)
               if attempt < 6:
                   print("Custom-domain deployment, old-host redirect or source parity is not yet ready; retry in 20 s.", flush=True)

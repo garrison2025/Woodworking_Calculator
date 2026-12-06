@@ -256,7 +256,7 @@ class LiveAuditTests(unittest.TestCase):
         result = launch.audit(PAGES, "preview", verify_source_parity=True,
                               get=fake_site("preview", source_sync=True))
         self.assertEqual(result["status"], "PASS", result["failures"])
-        self.assertEqual(result["source_parity_checks"], 253)
+        self.assertEqual(result["source_parity_checks"], 254)
         self.assertEqual(result["http_pages_checked"], 42)
 
     def test_deployed_deck_config_mismatch_detected_even_when_slug_is_correct(self):

@@ -3,6 +3,7 @@ import {createMeasurementFragment,parseMeasurementFragment} from "./measurement-
 import {buildMeasurementFile,parseMeasurementFile,PROJECT_STORAGE_KEY,parseProjectLibrary,
   projectSnapshot,saveProjectSnapshot,removeProjectSnapshot,transferTargets,createTransferFragment,parseTransferFragment} from "./measurement-files.mjs";
 import {parseEditableLength,assessPrintRulers} from "./length-entry.mjs";
+import {buildMarkingTemplate} from "./print-templates.mjs";
 import {buildScheduleCsv,buildMetricsCsv,scheduleColumns} from "./cut-list.mjs";
 import {makeFramingStationLedger,auditMeasuredFramingFits,assessFramingPurchaseReview} from "./framing-stations.mjs";
 import {makeFramingReviewVersion,validateFramingReviewVersion,
@@ -3081,6 +3082,15 @@ async function initializeCalculator(){
     save(slug+"-"+unit+"-diagram.svg",clean.outerHTML,"image/svg+xml");
     status.textContent="SVG saved locally.";
   }});
+  document.querySelector("#download-marking-template")?.addEventListener("click",()=>{
+    try{
+      flushInputRender();if(!latest)throw Error("Correct the calculation before exporting.");
+      const paper=document.querySelector("#template-paper").value;
+      const template=buildMarkingTemplate(slug,latest,paper);
+      save(slug+"-"+paper+"-marking-reference.html",template.html,"text/html;charset=utf-8");
+      status.textContent="Saved "+template.pages+" nominal-scale marking page(s). Open the local HTML and print at Actual size; verify both ruler axes on each page.";
+    }catch(e){status.textContent="Marking template unavailable: "+e.message}
+  });
   const paperMM=document.querySelector("#paper-mm"),paperInch=document.querySelector("#paper-inch"),
     paperStatus=document.querySelector("#paper-scale-status");
   const assessPaper=()=>{
