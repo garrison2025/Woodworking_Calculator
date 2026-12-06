@@ -671,6 +671,28 @@ def tool_page(t):
            '<p>Within tolerance only describes the two lengths you enter, not physical printer verification or vertical scale. The worksheet remains schematic.</p></details>'
 +('<section class="marking-template-controls local-projects"><h3>Nominal-scale marking template</h3><p>Independent multi-page HTML reference, not a physically verified template. Measure both axes on each printed page.</p><label for="template-paper">Paper size</label><select id="template-paper"><option value="A4">A4</option><option value="Letter">US Letter</option></select><button type="button" class="btn secondary" id="download-marking-template">Save printable marking template</button></section>' if t["slug"] in ("hole-spacing-calculator","shelf-spacing-calculator","kerf-bending-calculator") else "") +
            '</div></section>')
+    if t["slug"] == "lumber-price-calculator":
+        body+=(
+            '<section class="wrap stock-optimizer-section" id="stock-optimizer" aria-labelledby="stock-optimizer-title"><div class="stock-optimizer">'
+            '<span class="eyebrow">ONE PROFILE / MULTIPLE STOCK OFFERS</span><h2 id="stock-optimizer-title">Linear stock cutting &amp; quote optimizer</h2>'
+            '<p>Compare supplier lengths and entered prices for one compatible material profile. Enter independent required cut lengths; this tool does not import the board-foot estimate above or infer safe cutting order. Repeat separately for each profile.</p>'
+            '<div class="stock-optimizer-inputs"><div><label for="optimizer-unit">Unit for every length below</label><select id="optimizer-unit"><option value="in">Inches (in)</option><option value="ft">Feet (ft)</option><option value="mm">Millimeters (mm)</option><option value="cm">Centimeters (cm)</option><option value="m">Meters (m)</option></select></div>'
+            '<div><label for="optimizer-currency">Quote currency label</label><select id="optimizer-currency"><option>USD</option><option>CAD</option><option>GBP</option><option>EUR</option><option>AUD</option><option>NZD</option></select></div>'
+            '<div><label for="optimizer-trim">Per-end stock trim</label><input id="optimizer-trim" type="text" value="1/8" autocomplete="off" maxlength="64"></div>'
+            '<div><label for="optimizer-kerf">Saw kerf per piece</label><input id="optimizer-kerf" type="text" value="1/8" autocomplete="off" maxlength="64"></div>'
+            '<div><label for="optimizer-cuts">Required parts (quantity | cut length)</label><textarea id="optimizer-cuts" rows="5" maxlength="12000" spellcheck="false" aria-describedby="optimizer-format">1 | 70&#10;1 | 50</textarea></div>'
+            '<div><label for="optimizer-offers">Supplier offers (stock length | price per stick)</label><textarea id="optimizer-offers" rows="5" maxlength="12000" spellcheck="false" aria-describedby="optimizer-format">100 | 10&#10;60 | 7</textarea></div></div>'
+            '<p id="optimizer-format">One row per requirement or offer. Maximum 300 pieces and six stock lengths. Prices are supplied by you; currency labels do not convert prices. Changing the length unit reinterprets all entries; re-enter them in that unit. Two trims and one terminal kerf are reserved on every used stick, including the final piece.</p>'
+            '<div class="stock-optimizer-actions"><button type="button" id="optimizer-run" class="btn primary">Calculate cut plan</button>'
+            '<button type="button" id="optimizer-export" class="btn secondary" disabled>Download stock plan CSV</button></div>'
+            '<p id="optimizer-status" role="status" aria-live="polite">Enter your cut list and quoted stock offers.</p>'
+            '<div id="optimizer-results" hidden><div id="optimizer-metrics" class="optimizer-metrics"></div><h3>Compared stock plans</h3><ul id="optimizer-candidates"></ul>'
+            '<h3>Stock-local dimensions</h3><p>All offsets are from each individual purchased stick’s zero end. The following ledger is not an approved saw sequence.</p>'
+            '<div class="table-scroll" tabindex="0" role="region" aria-label="Scroll stock plan"><table id="optimizer-table"><thead></thead><tbody></tbody></table></div></div>'
+            '<p class="optimizer-warning">Verify the actual stock profile, dimensions, defects, blade kerf and workholding independently. No splice, reserve purchase percentage, tax, delivery, structural approval or machine instructions. Exact proof is limited to the modeled price objective and available lengths.</p>'
+            '</div></section>')
+    elif t["slug"] in ("stud-calculator", "framing-calculator", "wall-stud-calculator", "deck-board-calculator", "deck-material-calculator", "shelf-spacing-calculator", "fence-post-calculator", "fence-picket-calculator", "wainscoting-calculator"):
+        body+=('<section class="wrap stock-optimizer-link"><p><strong>Compare your own stock lengths and quoted costs.</strong> <a href="/lumber-price-calculator/#stock-optimizer">Open the independent linear stock optimizer</a> and enter compatible cut lengths manually.</p></section>')
     body+=(
         '<section class="wrap print-input-snapshot" id="print-input-snapshot" aria-labelledby="print-input-title" hidden>'
         '<h2 id="print-input-title">Measurements used for this worksheet</h2>'

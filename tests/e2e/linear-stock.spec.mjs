@@ -1,0 +1,23 @@
+import {test,expect} from "@playwright/test";
+import {readFile} from "node:fs/promises";
+test("independent stock optimizer compares suppliers and exports current valid plan",async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/lumber-price-calculator/");
+  await expect(page.locator("#unit-select")).toBeEnabled();
+  await page.locator("#optimizer-run").click();
+  await expect(page.locator("#optimizer-status")).toContainText("minimum purchase cost proved");
+  await expect(page.locator("#optimizer-metrics")).toContainText("USD 17.00");
+  await expect(page.locator("#optimizer-table tbody tr")).toHaveCount(2);
+  const [download]=await Promise.all([page.waitForEvent("download"),page.locator("#optimizer-export").click()]);
+  const csv=await readFile(await download.path(),"utf8");
+  expect(csv).toContain("currency USD");expect(csv).toContain("Cut Length (in)");
+  await page.locator("#optimizer-cuts").fill("1 | 1000");
+  await expect(page.locator("#optimizer-export")).toBeDisabled();
+  await expect(page.locator("#optimizer-results")).toBeHidden();
+  await page.locator("#optimizer-run").click();
+  await expect(page.locator("#optimizer-status")).toContainText("No splicing");
+  await expect(page.locator("#optimizer-export")).toBeDisabled();
+  expect(await page.evaluate(()=>Math.max(document.documentElement.scrollWidth,document.body.scrollWidth)-innerWidth)).toBeLessThanOrEqual(2);
+  await page.emulateMedia({media:"print"});
+  await expect(page.locator("#stock-optimizer")).toBeHidden();
+});

@@ -1616,3 +1616,26 @@ tbody tr:nth-child(2n){background:#fafbf8}
   .diagram-tools #open-drawing-viewer{flex:1 1 100%}
 }
 @media print{#drawing-viewer,#open-drawing-viewer{display:none!important}}
+
+/* Independent single-profile stock optimizer, deliberately screen only. */
+.stock-optimizer-section,.stock-optimizer-link{margin-bottom:28px}
+.stock-optimizer{padding:clamp(16px,3vw,28px);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);min-width:0}
+.stock-optimizer h2{font-size:clamp(1.35rem,2.3vw,2rem);margin:8px 0 12px}
+.stock-optimizer h3{margin-top:20px}
+.stock-optimizer p{margin:10px 0;font-size:14px;line-height:1.65}
+.stock-optimizer-inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px}
+.stock-optimizer-inputs label{display:block;font-size:13px;font-weight:700;margin-bottom:5px}
+.stock-optimizer-inputs input,.stock-optimizer-inputs select,.stock-optimizer-inputs textarea{width:100%;min-width:0;max-width:100%;font:inherit;min-height:44px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px}
+.stock-optimizer-inputs textarea{resize:vertical;min-height:120px;font-family:ui-monospace,monospace;line-height:1.65}
+.stock-optimizer-actions{display:flex;flex-wrap:wrap;gap:8px}
+.stock-optimizer [hidden]{display:none!important}
+.optimizer-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px;margin:16px 0}
+.optimizer-metrics .metric{min-width:0;overflow-wrap:anywhere}
+.stock-optimizer .table-scroll{max-height:480px;max-width:100%}
+.stock-optimizer table{min-width:1000px}
+.stock-optimizer th,.stock-optimizer td{text-align:left;padding:10px;white-space:nowrap}
+.stock-optimizer #optimizer-candidates{padding-left:20px;line-height:1.65}
+.optimizer-warning,.stock-optimizer-link p{padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2)}
+.stock-optimizer-link a{text-decoration:underline;text-underline-offset:3px;color:var(--green)}
+@media(max-width:680px){.stock-optimizer-inputs{grid-template-columns:minmax(0,1fr)}.stock-optimizer-actions button{flex:1 1 100%}}
+@media print{.stock-optimizer-section,.stock-optimizer-link{display:none!important}}

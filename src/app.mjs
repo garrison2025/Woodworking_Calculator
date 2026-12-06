@@ -4,7 +4,7 @@ import {buildMeasurementFile,parseMeasurementFile,PROJECT_STORAGE_KEY,parseProje
   projectSnapshot,saveProjectSnapshot,removeProjectSnapshot,transferTargets,createTransferFragment,parseTransferFragment} from "./measurement-files.mjs";
 import {parseEditableLength,assessPrintRulers} from "./length-entry.mjs";
 import {buildMarkingTemplate} from "./print-templates.mjs";
-import {buildScheduleCsv,buildMetricsCsv,scheduleColumns} from "./cut-list.mjs";
+import {buildScheduleCsv,buildMetricsCsv,scheduleColumns,parseLinearStockInput,optimizeLinearStock} from "./cut-list.mjs";
 import {makeFramingStationLedger,auditMeasuredFramingFits,assessFramingPurchaseReview} from "./framing-stations.mjs";
 import {makeFramingReviewVersion,validateFramingReviewVersion,
   compareFramingReviewVersions,framingReviewVersionNote,
@@ -3185,6 +3185,81 @@ async function initializeCalculator(){
     else if(imported==="rejected")
       status.textContent="Invalid or incomplete measurement link ignored; default inputs restored.";
   };
+  // Independent, explicitly run single-profile cut list. No automatic
+  // recomputation or stale result downloads after any input changes.
+  const optimizer=document.querySelector("#stock-optimizer");
+  if(optimizer){
+    const get=id=>document.getElementById("optimizer-"+id);
+    let stockResult=null;
+    const clearStock=()=>{
+      stockResult=null;get("results").hidden=true;get("export").disabled=true;
+      get("metrics").replaceChildren();get("candidates").replaceChildren();
+      get("table").tHead.replaceChildren();get("table").tBodies[0].replaceChildren();
+    };
+    const showStatus=message=>{get("status").textContent=message};
+    const length=(v,u)=>Number(convertFromInches(v,u).toPrecision(10)).toString()+" "+u;
+    const quote=(v,c)=>c+" "+v.toFixed(2);
+    const cell=(row,value,tag="td")=>{
+      const el=document.createElement(tag);el.textContent=value;row.append(el);return el;
+    };
+    optimizer.addEventListener("input",()=>{
+      clearStock();showStatus("Inputs changed. Calculate again before exporting.");
+    });
+    optimizer.addEventListener("change",()=>{
+      clearStock();showStatus("Inputs changed. Calculate again before exporting.");
+    });
+    get("run").addEventListener("click",()=>{
+      clearStock();
+      try{
+        const unit=get("unit").value,currency=get("currency").value;
+        const parsed=parseLinearStockInput({unit,cuts:get("cuts").value,offers:get("offers").value,
+          trim:get("trim").value,kerf:get("kerf").value});
+        const r=optimizeLinearStock(parsed);
+        stockResult={r,unit,currency};
+        for(const [label,value] of [
+          ["Quoted purchase cost",quote(r.purchaseCost,currency)],["Purchased sticks",String(r.bars.length)],
+          ["Required pieces",String(r.pieceCount)],["Material utilization",r.utilization.toFixed(1)+"%"],
+          ["Purchased length",length(r.totalLength,unit)],["Retained parts",length(r.retained,unit)],
+          ["Reserved trims and kerfs",length(r.trims+r.kerfs,unit)],["Unallocated tails",length(r.unallocated,unit)]
+        ]){
+          const metric=document.createElement("article");metric.className="metric";
+          const title=document.createElement("span"),val=document.createElement("strong");
+          title.textContent=label;val.textContent=value;metric.append(title,val);get("metrics").append(metric);
+        }
+        for(const c of r.candidates){
+          const li=document.createElement("li");
+          li.textContent=c.name+" · "+c.stockCount+" sticks · "+quote(c.cost,currency)+" · unallocated "+length(c.tail,unit);
+          get("candidates").append(li);
+        }
+        const head=document.createElement("tr");
+        const columns=[["Stock", "stockId"],["Offer","offer"],["Piece","item"],["Stock length","stockLength"],
+          ["Cut length","cutLength"],["Start","start"],["End","end"],["Kerf reserve","kerfAfter"],
+          ["Tail after last piece","unallocatedTail"],["Quoted price (once per stick)","stockPrice"]];
+        for(const [label] of columns)cell(head,label,"th").scope="col";
+        get("table").tHead.append(head);
+        const fragment=document.createDocumentFragment();
+        for(const item of r.rows){
+          const row=document.createElement("tr");
+          for(const [,key] of columns){
+            const value=item[key];
+            cell(row,value===null?"—":typeof value!=="number"?value:key==="stockPrice"?quote(value,currency):length(value,unit));
+          }
+          fragment.append(row);
+        }
+        get("table").tBodies[0].append(fragment);
+        get("results").hidden=false;get("export").disabled=false;
+        showStatus(r.certified?"Modeled minimum purchase cost proved for these quoted offers and loss assumptions.":"Feasible bounded estimate; global minimum cost is not proved ("+r.proofStatus+").");
+      }catch(e){clearStock();showStatus("Cannot calculate: "+e.message)}
+    });
+    get("export").addEventListener("click",()=>{
+      if(!stockResult)return;
+      const {r,unit,currency}=stockResult;
+      save("woodlayout-linear-stock-plan.csv",buildScheduleCsv(r.rows,unit,
+        "Independent one-profile estimate; currency "+currency+"; two end trims and one kerf reserved per piece; "+
+        (r.certified?"modeled cost proved":"global minimum not proved")+
+        "; verify stock and workholding; not a saw sequence."),"text/csv;charset=utf-8");
+    });
+  }
   applySharedMeasurements();
   offerTransfer();
   if(window.location.hash.startsWith("#transfer=")&&transferPending&&!transferPending.hidden)
