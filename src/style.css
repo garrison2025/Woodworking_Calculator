@@ -1560,3 +1560,17 @@ tbody tr:nth-child(2n){background:#fafbf8}
 .paper-scale-review input{width:100%;min-height:44px;box-sizing:border-box;font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:.3rem;padding:.5rem}
 .paper-scale-review input:focus-visible,.paper-scale-review summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 @media print{#paper-scale-review{display:none!important}}
+
+/* Project and cross-tool handoff controls use the existing workbench tokens. */
+.local-projects{margin:1rem 0;padding:.75rem;border:1px solid currentColor;border-radius:.5rem;font-size:.875rem}
+.local-projects[hidden]{display:none!important}
+.local-projects summary{cursor:pointer;font-weight:600;min-height:44px;padding:.5rem 0}
+.local-projects h3{font-size:1rem;margin:.25rem 0 .5rem}
+.local-projects p{margin:.5rem 0;line-height:1.5}
+.local-projects label{display:block;font-weight:600;margin:.75rem 0 .25rem}
+.local-projects input{width:100%;box-sizing:border-box;font:inherit;min-height:44px;color:inherit;background:transparent;border:1px solid currentColor;border-radius:.3rem;padding:.5rem}
+.local-project-actions{display:grid;gap:.5rem;margin:.5rem 0}
+.local-project-actions button{white-space:normal;min-height:44px;text-align:left;overflow-wrap:anywhere}
+.local-projects a{overflow-wrap:anywhere}
+.local-projects :focus-visible{outline:2px solid currentColor;outline-offset:2px}
+@media print{.local-projects{display:none!important}}

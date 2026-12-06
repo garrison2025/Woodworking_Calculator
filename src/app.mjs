@@ -1,6 +1,7 @@
 import {safeCompute,convertToInches,convertFromInches,convertEditableLength,inchFraction} from "./calcs.mjs";
 import {createMeasurementFragment,parseMeasurementFragment} from "./measurement-links.mjs";
-import {buildMeasurementFile,parseMeasurementFile} from "./measurement-files.mjs";
+import {buildMeasurementFile,parseMeasurementFile,PROJECT_STORAGE_KEY,parseProjectLibrary,
+  projectSnapshot,saveProjectSnapshot,removeProjectSnapshot,transferTargets,createTransferFragment,parseTransferFragment} from "./measurement-files.mjs";
 import {parseEditableLength,assessPrintRulers} from "./length-entry.mjs";
 import {buildScheduleCsv,buildMetricsCsv,scheduleColumns} from "./cut-list.mjs";
 import {makeFramingStationLedger,auditMeasuredFramingFits,assessFramingPurchaseReview} from "./framing-stations.mjs";
@@ -2628,6 +2629,139 @@ async function initializeCalculator(){
       convertEditableLength(field.value,"in",unit):field.value;
     return {key:field.key,value:String(fallback)};
   });
+  const projectName=document.querySelector("#project-name"),
+    projectNames=document.querySelector("#project-names"),
+    projectStatus=document.querySelector("#project-status"),
+    projectTools=document.querySelector("#project-tools");
+  const readLibrary=()=>parseProjectLibrary(localStorage.getItem(PROJECT_STORAGE_KEY));
+  const storeLibrary=library=>localStorage.setItem(PROJECT_STORAGE_KEY,JSON.stringify(library));
+  const refreshProjects=()=>{
+    if(!projectNames||!projectTools||!projectName)return;
+    projectNames.replaceChildren();projectTools.replaceChildren();
+    const library=readLibrary();
+    for(const p of library.projects){
+      const option=document.createElement("option");option.value=p.name;
+      projectNames.append(option);
+    }
+    const active=library.projects.find(p=>p.name===projectName.value.trim());
+    if(active){
+      const title=document.createElement("p");
+      title.textContent=active.snapshots.length+" calculator snapshot(s) in this project:";
+      projectTools.append(title);
+      const list=document.createElement("ul");
+      for(const row of active.snapshots){
+        const item=document.createElement("li"),link=document.createElement("a");
+        link.href="/"+row.slug+"/";link.textContent=row.slug.replace(/-/g," ");
+        item.append(link);list.append(item);
+      }
+      projectTools.append(list);
+    }
+  };
+  const projectAction=action=>()=>{
+    try{flushInputRender();action();refreshProjects()}
+    catch(e){if(projectStatus)projectStatus.textContent="Project operation failed: "+e.message}
+  };
+  document.querySelector("#project-save")?.addEventListener("click",projectAction(()=>{
+    if(!latest)throw Error("Correct the calculation before saving.");
+    const content=buildMeasurementFile({slug,unit,fraction:fraction.value,
+      currency:currency?currencyCode():null,fields:currentMeasurementFields()});
+    storeLibrary(saveProjectSnapshot(readLibrary(),projectName.value,slug,content));
+    projectStatus.textContent="Saved this tool in your local project. A same-tool snapshot is replaced; other tools are kept.";
+  }));
+  document.querySelector("#project-restore")?.addEventListener("click",projectAction(()=>{
+    const content=projectSnapshot(readLibrary(),projectName.value.trim(),slug);
+    if(!content)throw Error("This project has no snapshot for the current tool.");
+    const snapshot=parseMeasurementFile(content,{slug,fields:tool.inputs,allowedCurrencies:availableCurrencies});
+    applyValidatedMeasurementSnapshot(snapshot);
+    if(window.location.hash.startsWith("#measure=")||window.location.hash.startsWith("#transfer="))
+      window.history.replaceState(null,"",window.location.pathname+window.location.search);
+    document.querySelector("#transfer-pending")?.setAttribute("hidden","");
+    schedulePage=0;zoom=1;render();
+    projectStatus.textContent="Project measurements restored. Repeat all physical inspection and purchase checks.";
+  }));
+  document.querySelector("#project-remove")?.addEventListener("click",projectAction(()=>{
+    if(!projectSnapshot(readLibrary(),projectName.value.trim(),slug))
+      throw Error("No snapshot to remove.");
+    storeLibrary(removeProjectSnapshot(readLibrary(),projectName.value,slug));
+    projectStatus.textContent="Removed this tool snapshot. Other project tools remain.";
+  }));
+  document.querySelector("#project-export")?.addEventListener("click",projectAction(()=>{
+    save("woodlayout-project-library.json",JSON.stringify(readLibrary(),null,2),"application/json;charset=utf-8");
+    projectStatus.textContent="Project library exported. Keep the backup on your device.";
+  }));
+  document.querySelector("#project-import")?.addEventListener("change",async event=>{
+    const file=event.target.files?.[0];event.target.value="";
+    if(!file)return;
+    try{
+      if(file.size>1000000)throw Error("Library file exceeds 1 MB.");
+      const library=parseProjectLibrary(await file.text());
+      if(!window.confirm("Replace the entire local project library? Export your current library first if needed."))return;
+      storeLibrary(library);refreshProjects();
+      projectStatus.textContent="Local library replaced. Restore individual tool snapshots explicitly.";
+    }catch(e){projectStatus.textContent="Library import rejected; existing data kept. "+e.message}
+  });
+  projectName?.addEventListener("input",projectAction(()=>{}));
+  try{refreshProjects()}catch(e){if(projectStatus)projectStatus.textContent="Local project storage unavailable or invalid. "+e.message}
+  // Build handoff destinations from the explicit whitelist. Links are
+  // opt-in fragments, not automatic restores or indexable URL parameters.
+  const transferPanel=document.querySelector("#transfer-panel"),
+    transferButtons=document.querySelector("#transfer-targets"),
+    transferPending=document.querySelector("#transfer-pending"),
+    transferSummary=document.querySelector("#transfer-summary"),
+    transferApply=document.querySelector("#transfer-apply");
+  let incoming=null;
+  const toolName=s=>s.replace(/-/g," ");
+  for(const {target,keys} of transferTargets(slug)){
+    const button=document.createElement("button");button.type="button";button.className="btn secondary";
+    const labels=keys.map(key=>tool.inputs.find(f=>f.key===key)?.label||key);
+    button.textContent="Send "+labels.join(", ")+" → "+toolName(target);
+    button.addEventListener("click",()=>{
+      try{
+        flushInputRender();if(!latest)throw Error("Correct the source calculation first.");
+        const canonical=values(),selected=Object.fromEntries(keys.map(key=>[key,canonical[key]]));
+        window.location.assign("/"+target+"/"+createTransferFragment(slug,target,selected));
+      }catch(e){status.textContent="Transfer failed: "+e.message}
+    });
+    transferButtons?.append(button);
+  }
+  if(transferPanel&&transferButtons?.children.length)transferPanel.hidden=false;
+  const clearTransfer=()=>{
+    incoming=null;if(transferPending)transferPending.hidden=true;
+    if(window.location.hash.startsWith("#transfer="))
+      window.history.replaceState(null,"",window.location.pathname+window.location.search);
+  };
+  const offerTransfer=()=>{
+    if(!transferPending||!transferSummary||!transferApply)return;
+    incoming=null;
+    transferPending.hidden=!window.location.hash.startsWith("#transfer=");
+    if(transferPending.hidden)return;
+    try{
+      incoming=parseTransferFragment(window.location.hash,slug);
+      transferApply.disabled=false;
+      const parts=Object.entries(incoming.values).map(([key,value])=>{
+        const f=tool.inputs.find(field=>field.key===key);
+        if(!f)throw Error("The receiving field no longer exists.");
+        return f.label+": "+(f.kind==="L"?fmt(value):String(value));
+      });
+      transferSummary.textContent="From "+toolName(incoming.source)+": "+parts.join("; ")+". All other inputs remain unchanged. Confirm the same physical references.";
+    }catch(e){incoming=null;transferApply.disabled=true;transferSummary.textContent="Transfer rejected: "+e.message}
+  };
+  transferApply?.addEventListener("click",()=>{
+    if(!incoming)return;
+    try{
+      flushInputRender();
+      const next=Object.fromEntries(currentMeasurementFields().map(f=>[f.key,f.value]));
+      for(const [key,value] of Object.entries(incoming.values)){
+        const field=tool.inputs.find(f=>f.key===key);
+        next[key]=String(field.kind==="L"?convertEditableLength(value,"in",unit):value);
+      }
+      applyValidatedMeasurementSnapshot({unit,fraction:fraction.value,
+        currency:currency?currencyCode():null,inputs:next});
+      schedulePage=0;zoom=1;clearTransfer();render();
+      status.textContent="Transferred dimensions applied. Other settings retained; verify all measurement datums.";
+    }catch(e){transferSummary.textContent="Transfer not applied: "+e.message}
+  });
+  document.querySelector("#transfer-discard")?.addEventListener("click",clearTransfer);
   measurementSave?.addEventListener("click",()=>{
     if(!latest)return;
     try{
@@ -2978,6 +3112,7 @@ async function initializeCalculator(){
       status.textContent="Invalid or incomplete measurement link ignored; default inputs restored.";
   };
   applySharedMeasurements();
+  offerTransfer();
   for(const control of document.querySelectorAll("[data-calculator-startup-control]")){
     control.disabled=false;
   }
@@ -2986,6 +3121,7 @@ async function initializeCalculator(){
   // navigation. It does not rerun the module, so restore explicitly here too.
   window.addEventListener("hashchange",()=>{
     if(window.location.hash.startsWith("#measure="))applySharedMeasurements();
+    offerTransfer();
   });
   try{const recent=JSON.parse(localStorage.getItem("woodwork-recent")||"[]");localStorage.setItem("woodwork-recent",JSON.stringify([slug,...recent.filter(x=>x!==slug)].slice(0,6)))}catch{}
 }

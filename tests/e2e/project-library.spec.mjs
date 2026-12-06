@@ -1,0 +1,33 @@
+import {test,expect} from "@playwright/test";
+test("explicit project saves retain separate tool snapshots and require restore",async({page})=>{
+  await page.goto("/deck-board-calculator/");
+  await expect(page.locator("#unit-select")).toBeEnabled();
+  await page.locator("#local-projects summary").click();
+  await page.locator("#project-name").fill("My deck");
+  await page.locator("#f-width").fill("132");
+  await page.locator("#project-save").click();
+  await expect(page.locator("#project-status")).toContainText("Saved this tool");
+  await page.reload();
+  await expect(page.locator("#unit-select")).toBeEnabled();
+  await expect(page.locator("#f-width")).toHaveValue("120");
+  await page.locator("#local-projects summary").click();
+  await page.locator("#project-name").fill("My deck");
+  await page.locator("#project-restore").click();
+  await expect(page.locator("#f-width")).toHaveValue("132");
+  await page.locator("#project-remove").click();
+  await expect(page.locator("#project-status")).toContainText("Removed");
+});
+test("cross-tool handoff asks before applying dimensions and preserves other settings",async({page})=>{
+  await page.goto("/deck-board-calculator/");
+  await expect(page.locator("#unit-select")).toBeEnabled();
+  await page.locator("#f-width").fill("132");
+  await page.locator("#transfer-targets button").first().click();
+  await expect(page).toHaveURL(/deck-material-calculator\/#transfer=/);
+  await expect(page.locator("#unit-select")).toBeEnabled();
+  await expect(page.locator("#transfer-pending")).toBeVisible();
+  await expect(page.locator("#f-width")).toHaveValue("120");
+  await page.locator("#transfer-apply").click();
+  await expect(page.locator("#f-width")).toHaveValue("132");
+  await expect(page.locator("#transfer-pending")).toBeHidden();
+  await expect(page).toHaveURL(/deck-material-calculator\/$/);
+});
