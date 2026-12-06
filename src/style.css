@@ -1574,3 +1574,11 @@ tbody tr:nth-child(2n){background:#fafbf8}
 .local-projects a{overflow-wrap:anywhere}
 .local-projects :focus-visible{outline:2px solid currentColor;outline-offset:2px}
 @media print{.local-projects{display:none!important}}
+
+/* Keep optional utilities after the core three-pane keyboard reading order. */
+.workshop-utilities{padding-bottom:24px}
+.workshop-utilities h2{font-size:1.2rem;margin:0 0 10px}
+.workshop-utilities-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:12px;align-items:start}
+.workshop-utilities .local-projects,.workshop-utilities .paper-scale-review{margin:0;background:var(--surface);border-color:var(--line);min-width:0;padding:1rem}
+.workshop-utilities .btn{margin-top:6px}
+@media print{.workshop-utilities{display:none!important}}

@@ -3123,6 +3123,8 @@ async function initializeCalculator(){
   };
   applySharedMeasurements();
   offerTransfer();
+  if(window.location.hash.startsWith("#transfer=")&&transferPending&&!transferPending.hidden)
+    transferPending.scrollIntoView({block:"center",behavior:"instant"});
   for(const control of document.querySelectorAll("[data-calculator-startup-control]")){
     control.disabled=false;
   }
