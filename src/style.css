@@ -1140,7 +1140,7 @@ tbody tr:nth-child(2n){background:#fafbf8}
   .result-pane .pane-head{background:#f1f7f1}
   .result-stack{gap:11px}
   .metric{border-radius:11px;border-color:#e2eae1;background:#f9fbf7;
-    transition:border-color .2s,background .2s}
+    transition:border-color .2s}
   .metric.main-metric{background:linear-gradient(125deg,#e6f2e8,#f2f8ed);
     border-color:#bcd8c1;box-shadow:inset 3px 0 #3e8a60}
   .metric strong{color:#234d3c}
@@ -1716,3 +1716,10 @@ tbody tr:nth-child(2n){background:#fafbf8}
 @media print{.reference-figure,.project-workflows{display:none!important}}
 
 .workshop-variant{margin-bottom:28px}.workshop-variant [hidden]{display:none!important}.workshop-variant .table-scroll{max-width:100%;overflow:auto}.workshop-variant table{min-width:560px}.workshop-variant .stock-optimizer-actions{margin-top:14px}@media print{.workshop-variant{display:none!important}}
+
+/* Theme changes must switch text and its backing surface together. Avoid
+   interpolating a pale background under light dark-mode text (and vice versa).
+   Keep non-color movement feedback and existing reduced-motion behavior. */
+@media screen{
+  :root[data-appearance] .metric{transition-property:border-color}
+}
