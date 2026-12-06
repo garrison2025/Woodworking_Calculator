@@ -1662,6 +1662,7 @@ tbody tr:nth-child(2n){background:#fafbf8}
     --green-hover:#b1e6c8;--wood:#d5ab7a;--line:#466155;--danger:#ffc2b8;
     --shadow:0 14px 45px #08181255;
   }
+  :root[data-appearance="dark"] body{background:var(--canvas);color:var(--ink)}
   :root[data-appearance="dark"] :is(.topbar,.pane,.tool-card,.directory-list a,.category-pill,.category-choice,.recent-panel,.content-block,.related-box,.home-method,.search-empty,.stock-optimizer,.workbench-dock,.mobile-site-menu>nav){background:var(--surface);border-color:var(--line);color:var(--ink)}
   :root[data-appearance="dark"] :is(.brand-wordmark strong,.category-choice strong,.home-method h3,.search-empty strong,.hero-facts strong){color:var(--ink)}
   :root[data-appearance="dark"] .brand-wordmark strong span{color:var(--wood)}
