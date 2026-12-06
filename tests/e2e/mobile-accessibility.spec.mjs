@@ -120,3 +120,26 @@ test("iPhone-viewport emulation: joist mode, touch controls, status, reduced mot
     await context.close();
   }
 });
+
+test("production Lighthouse contrast findings remain fixed in light and dark appearances",async({page})=>{
+  for(const url of ["/deck-board-calculator/","/stair-stringer-calculator/"]){
+    await page.setViewportSize({width:390,height:844});
+    await page.goto(url);
+    await expect(page.locator("#unit-select")).toBeEnabled();
+    for(const mode of ["light","dark"]){
+      await page.locator("#site-theme").selectOption(mode);
+      await expect(page.locator("html")).toHaveAttribute("data-appearance",mode);
+      const pairs=await page.evaluate(()=>{
+        const selectors=[".pane-state","#workbench-mode-note",".live-indicator","#result-cards .metric small","#action-status"];
+        return selectors.flatMap(selector=>[...document.querySelectorAll(selector)].filter(el=>el.getClientRects().length&&el.textContent.trim()).map(el=>{
+          let node=el,bg="rgba(0, 0, 0, 0)";
+          while(node&&bg==="rgba(0, 0, 0, 0)"){bg=getComputedStyle(node).backgroundColor;node=node.parentElement}
+          return {selector,fg:getComputedStyle(el).color,bg};
+        }));
+      });
+      expect(pairs.length).toBeGreaterThanOrEqual(4);
+      for(const {selector,fg,bg} of pairs)
+        expect(contrast(fg,bg),url+" "+mode+" "+selector+" "+fg+" on "+bg).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+});
