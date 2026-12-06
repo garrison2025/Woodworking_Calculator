@@ -2300,7 +2300,8 @@ async function initializeCalculator(){
   // keyboard and screen-reader users must see that stale results are disabled.
   const syncResultActions=()=>{
     const enabled=!!latest;
-    for(const button of [copy,csv,svg,print,share,measurementSave])if(button)button.disabled=!enabled;
+    for(const button of [copy,csv,svg,print,share,measurementSave,document.querySelector("#open-drawing-viewer")])if(button)button.disabled=!enabled;
+    if(!enabled&&document.querySelector("#drawing-viewer")?.open)document.querySelector("#drawing-viewer").close();
     if(stockExport)stockExport.disabled=!latest?.stockCuts?.length;
     if(stockAuditExport)stockAuditExport.disabled=!latest?.stockAudit?.enabled||!latest?.stockAudit?.rows?.length;
     if(stockReuseExport)stockReuseExport.disabled=!latest?.stockReusePlan?.enabled||
@@ -2866,6 +2867,69 @@ async function initializeCalculator(){
   zoomReset.addEventListener("click",()=>{
     zoom=1;applyDiagramZoom();requestAnimationFrame(syncKeyboardScrollRegions);
   });
+  // Read-only expanded drawing. Never modify the source SVG or its geometry.
+  const viewer=document.querySelector("#drawing-viewer"),openViewer=document.querySelector("#open-drawing-viewer");
+  const canvas=document.querySelector("#viewer-canvas");
+  if(viewer&&openViewer&&canvas){
+    const get=id=>document.getElementById(id);
+    let scale=1,labels=true,dark=true,drag=null;
+    const fit=()=>{
+      const sheet=canvas.querySelector("svg");
+      if(!sheet)return;
+      const vb=sheet.viewBox.baseVal;
+      const width=Math.max(1,Math.min(canvas.clientWidth-24,(canvas.clientHeight-24)*vb.width/Math.max(1,vb.height)));
+      sheet.style.width=(width*scale)+"px";sheet.style.height="auto";
+      get("viewer-zoom-status").textContent=Math.round(scale*100)+"% of fit";
+      get("viewer-zoom-out").disabled=scale<=1;get("viewer-zoom-in").disabled=scale>=4;
+      viewer.classList.toggle("viewer-no-labels",!labels);
+      viewer.classList.toggle("viewer-dark",dark);
+      get("viewer-labels").setAttribute("aria-pressed",String(labels));
+      get("viewer-theme").setAttribute("aria-pressed",String(dark));
+    };
+    const close=()=>{if(viewer.open)viewer.close()};
+    openViewer.addEventListener("click",()=>{
+      flushInputRender();
+      const source=diagram.querySelector("svg");
+      if(!latest||!source||viewer.open)return;
+      if(typeof viewer.showModal!=="function"){status.textContent="Use the existing diagram zoom controls in this browser.";return;}
+      const sheet=source.cloneNode(true);
+      sheet.removeAttribute("style");
+      sheet.classList.add("viewer-sheet");
+      sheet.querySelectorAll("[tabindex]").forEach(el=>el.removeAttribute("tabindex"));
+      sheet.querySelectorAll("[id]").forEach(el=>el.removeAttribute("id"));
+      canvas.replaceChildren(sheet);scale=1;labels=true;
+      viewer.showModal();fit();canvas.scrollLeft=0;canvas.scrollTop=0;canvas.focus({preventScroll:true});
+    });
+    get("viewer-close").addEventListener("click",close);
+    viewer.addEventListener("close",()=>{
+      drag=null;canvas.classList.remove("is-dragging");canvas.replaceChildren();
+      if(!openViewer.disabled)openViewer.focus({preventScroll:true});
+    });
+    get("viewer-zoom-in").addEventListener("click",()=>{scale=Math.min(4,scale+.5);fit()});
+    get("viewer-zoom-out").addEventListener("click",()=>{scale=Math.max(1,scale-.5);fit()});
+    get("viewer-fit").addEventListener("click",()=>{scale=1;fit();canvas.scrollLeft=0;canvas.scrollTop=0});
+    get("viewer-labels").addEventListener("click",()=>{labels=!labels;fit()});
+    get("viewer-theme").addEventListener("click",()=>{dark=!dark;fit()});
+    window.addEventListener("resize",()=>{if(viewer.open)fit()});
+    canvas.addEventListener("keydown",event=>{
+      const d={ArrowLeft:[-64,0],ArrowRight:[64,0],ArrowUp:[0,-64],ArrowDown:[0,64]}[event.key];
+      if(d){event.preventDefault();canvas.scrollLeft+=d[0];canvas.scrollTop+=d[1]}
+    });
+    // Native scrolling remains available on touch devices and trackpads.
+    canvas.addEventListener("pointerdown",e=>{
+      if(e.pointerType!=="mouse"||e.button!==0)return;
+      drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:canvas.scrollLeft,top:canvas.scrollTop};
+      canvas.setPointerCapture(e.pointerId);canvas.classList.add("is-dragging");
+    });
+    canvas.addEventListener("pointermove",e=>{
+      if(drag?.id!==e.pointerId)return;
+      canvas.scrollLeft=drag.left+drag.x-e.clientX;canvas.scrollTop=drag.top+drag.y-e.clientY;
+    });
+    for(const type of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(type,e=>{
+      if(drag?.id===e.pointerId){drag=null;canvas.classList.remove("is-dragging")}
+    });
+    window.addEventListener("beforeprint",close);
+  }
   copy.addEventListener("click",async()=>{
     if(!latest)return;
     const text=tool.title+"\n"+latest.metrics.map(m=>m.label+": "+fmt(m.value,m.kind)).join("\n")+"\n"+tool.limit;

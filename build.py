@@ -619,7 +619,7 @@ def tool_page(t):
            '<button id="diagram-next-row" type="button">Next →</button>'
            '<button id="diagram-find-row" type="button">Show matching schedule row ↗</button>'
            '</div>'
-           '<div class="diagram-tools"><button type="button" class="btn subtle" id="download-svg">↓ Save SVG</button><button type="button" class="btn subtle" id="print-sheet">⎙ Print / PDF</button></div>'
+           '<div class="diagram-tools"><button type="button" class="btn subtle" id="open-drawing-viewer" aria-haspopup="dialog" disabled>⛶ Expand drawing</button><button type="button" class="btn subtle" id="download-svg">↓ Save SVG</button><button type="button" class="btn subtle" id="print-sheet">⎙ Print / PDF</button></div>'
            '<p class="print-advice">Print / PDF includes the complete measurement schedule, including rows on other screen pages, plus two physical calibration rulers. Use 100% / Actual size and check both with a real ruler; the geometry diagram itself is NOT a 1:1 template. Printed schedules may span many sheets.</p>'
            '<section id="print-calibration" class="print-calibration" aria-label="Printed ruler calibration check">'
            '<h3>Physical print scale check</h3>'
@@ -636,6 +636,18 @@ def tool_page(t):
            '<div class="export-stack"><button type="button" id="copy-result" class="btn primary">Copy results <span>↗</span></button>'
            '<button type="button" id="download-csv" class="btn secondary">↓ Download CSV cut list</button></div>'
            '<p class="action-status" id="action-status" role="status" aria-live="polite">Calculations will update instantly.</p></aside></section>')
+    body+=(
+        '<dialog id="drawing-viewer" class="drawing-viewer" aria-labelledby="drawing-viewer-title" aria-describedby="drawing-viewer-help">'
+        '<header class="viewer-heading"><div><span class="viewer-kicker">WOODLAYOUT / DRAWING INSPECTOR</span><h2 id="drawing-viewer-title">Expanded drawing</h2></div><button class="viewer-button" id="viewer-close" type="button" autofocus>Close ×</button></header>'
+        '<div class="viewer-toolbar" role="group" aria-label="Expanded drawing controls">'
+        '<button type="button" class="viewer-button" id="viewer-zoom-out" aria-label="Decrease expanded drawing zoom">−</button>'
+        '<button type="button" class="viewer-button" id="viewer-fit" aria-label="Fit expanded drawing to viewport">Fit / 100%</button>'
+        '<button type="button" class="viewer-button" id="viewer-zoom-in" aria-label="Increase expanded drawing zoom">+</button>'
+        '<button type="button" class="viewer-button" id="viewer-labels" aria-pressed="true">Dimensions</button>'
+        '<button type="button" class="viewer-button" id="viewer-theme" aria-pressed="true">Dark workspace</button></div>'
+        '<p id="drawing-viewer-help">Drag to pan with a mouse, scroll with touch or a trackpad, or focus the drawing and use arrow keys. Zoom changes the preview only.</p>'
+        '<div id="viewer-canvas" class="viewer-canvas" tabindex="0" role="region" aria-label="Scrollable expanded schematic"></div>'
+        '<footer class="viewer-footer"><span id="viewer-zoom-status" role="status" aria-live="polite">100% of fit</span><strong>Scaled schematic · NOT a verified 1:1 template</strong></footer></dialog>')
     body+=(
         '<section class="wrap workshop-utilities" aria-label="Project and print utilities"><h2>Project &amp; print utilities</h2><div class="workshop-utilities-grid">'
            '<details id="local-projects" class="local-projects"><summary>Local project library</summary>'

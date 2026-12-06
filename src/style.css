@@ -1582,3 +1582,37 @@ tbody tr:nth-child(2n){background:#fafbf8}
 .workshop-utilities .local-projects,.workshop-utilities .paper-scale-review{margin:0;background:var(--surface);border-color:var(--line);min-width:0;padding:1rem}
 .workshop-utilities .btn{margin-top:6px}
 @media print{.workshop-utilities{display:none!important}}
+
+/* Expanded drawing: screen-only view with independent zoom and chrome. */
+.drawing-viewer:not([open]){display:none}
+.drawing-viewer{--viewer-bg:#f6f7f3;--viewer-ink:#18352a;--viewer-line:#c9d8ce;--viewer-chrome:#fff;--viewer-muted:#426354;
+  position:fixed;inset:0;width:min(100%,1500px);max-width:calc(100% - 20px);height:calc(100% - 20px);max-height:calc(100% - 20px);margin:auto;padding:0;
+  background:var(--viewer-bg);color:var(--viewer-ink);border:1px solid var(--viewer-line);border-radius:16px;
+  overflow:hidden;grid-template-rows:auto auto auto minmax(0,1fr) auto;box-shadow:0 22px 90px #061b1550}
+.drawing-viewer[open]{display:grid}
+.drawing-viewer.viewer-dark{--viewer-bg:#14241f;--viewer-ink:#f2f5ef;--viewer-line:#40594f;--viewer-chrome:#203a30;--viewer-muted:#b7cfc0;color-scheme:dark}
+.drawing-viewer::backdrop{background:#10201dbb}
+.viewer-heading,.viewer-toolbar,.viewer-footer{display:flex;align-items:center;gap:8px;padding:12px 20px;background:var(--viewer-chrome)}
+.viewer-heading{justify-content:space-between;border-bottom:1px solid var(--viewer-line)}
+.viewer-heading h2{font-size:clamp(1.1rem,2.4vw,1.6rem);letter-spacing:-.025em}
+.viewer-kicker{color:var(--viewer-muted);font-size:10px;font-weight:800;letter-spacing:.12em}
+.viewer-toolbar{flex-wrap:wrap}
+.viewer-button{border:1px solid var(--viewer-line);background:var(--viewer-bg);color:var(--viewer-ink);font:700 13px system-ui;min-height:44px;min-width:44px;padding:8px 12px;border-radius:8px}
+.viewer-button[aria-pressed="true"]{border-color:#7aaa8f;box-shadow:inset 0 -3px #7aaa8f}
+.viewer-button:focus-visible,.viewer-canvas:focus-visible{outline:3px solid #c58c54;outline-offset:-3px}
+#drawing-viewer-help{padding:8px 20px;color:var(--viewer-muted);font-size:12px;line-height:1.45}
+.viewer-canvas{overflow:auto;min-width:0;min-height:0;overscroll-behavior:contain;background-image:radial-gradient(var(--viewer-line) .8px,transparent .8px);background-size:16px 16px;padding:12px;cursor:grab;scroll-behavior:auto}
+.viewer-canvas.is-dragging{cursor:grabbing;user-select:none}
+.viewer-sheet{display:block;max-width:none!important;min-width:0!important;flex:none;margin:0 auto;border:1px solid #bbc6bb;background:#fcfbf8;box-shadow:0 4px 24px #0002;pointer-events:none}
+.viewer-no-labels .viewer-sheet .dim-label,.viewer-no-labels .viewer-sheet .tick-label{visibility:hidden}
+.viewer-footer{justify-content:space-between;flex-wrap:wrap;font-size:12px;border-top:1px solid var(--viewer-line);color:var(--viewer-muted)}
+.diagram-tools{flex-wrap:wrap}
+#open-drawing-viewer{min-height:44px}
+@media screen and (max-width:680px){
+  .drawing-viewer{max-width:100%;max-height:100%;height:100%;border-radius:0}
+  .viewer-heading,.viewer-toolbar,.viewer-footer{padding:9px 12px}
+  #drawing-viewer-help{padding:8px 12px}
+  .viewer-button{font-size:12px;padding:8px}
+  .diagram-tools #open-drawing-viewer{flex:1 1 100%}
+}
+@media print{#drawing-viewer,#open-drawing-viewer{display:none!important}}
