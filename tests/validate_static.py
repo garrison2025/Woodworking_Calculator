@@ -281,6 +281,16 @@ for p in pages:
                 errors.append(f"{u}: missing target anchor {link}")
 for t in hold:
     if (dist/t["slug"]).exists():errors.append(f"P2 unexpectedly published: {t['slug']}")
+# Reference images are explanatory, not calculated or physical cutting templates.
+reference_files=sorted((dist/"assets"/"reference").glob("*.svg"))
+if len(reference_files)!=15:errors.append("Expected 15 distinct original reference images")
+for image in reference_files:
+    page=(dist/image.stem/"index.html")
+    if not page.is_file() or f'src="/assets/reference/{image.name}"' not in page.read_text(encoding="utf8"):
+        errors.append("Reference image lacks its corresponding HTML figure: "+image.name)
+    svg=image.read_text(encoding="utf8")
+    if "<title>" not in svg or "Not to scale" not in svg or "<script" in svg:
+        errors.append("Reference image missing accessible schematic boundary: "+image.name)
 if (dist/"sitemap.xml").exists():errors.append("Preview must not expose an XML sitemap")
 if "Disallow: /" not in (dist/"robots.txt").read_text():errors.append("Preview robots.txt must disallow crawling")
 # The physical 404 file must remain noindex even when later built for release.

@@ -165,6 +165,11 @@ else:
     tree=ET.parse(site)
     ns={"s":"http://www.sitemaps.org/schemas/sitemap/0.9"}
     locs=[el.text for el in tree.findall(".//s:loc",ns)]
+    image_ns={"image":"http://www.google.com/schemas/sitemap-image/1.1"}
+    expected_images={base+"/assets/reference/"+p.name for p in (dist/"assets"/"reference").glob("*.svg")}
+    image_locs=[el.text for el in tree.findall(".//image:loc",image_ns)]
+    if len(expected_images)!=15 or set(image_locs)!=expected_images or len(image_locs)!=15:
+        errors.append("Original datum illustrations missing or duplicated in image sitemap")
     if len(locs)!=len(set(locs)) or set(locs)!={base+u for u in expected_urls}:
         errors.append("Sitemap differs from exactly the validated indexable routes")
 robots=(dist/"robots.txt").read_text(encoding="utf8")

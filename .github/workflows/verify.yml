@@ -177,3 +177,25 @@ jobs:
           path: live-production-audit.json
           if-no-files-found: warn
           retention-days: 7
+
+  live-route-baseline:
+    # PR evidence is explicitly the OLD deployed site, not the unmerged build.
+    # The stronger source-parity acceptance remains mandatory on main.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Audit existing production URLs and all alternate-host redirects
+        run: python3 scripts/verify_live_launch.py --base https://woodlayout.com --mode production --pages-origin https://woodworking-calculator.pages.dev --report baseline-production-audit.json
+      - name: Preserve baseline report (not source parity)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: baseline-production-audit
+          path: baseline-production-audit.json
+          if-no-files-found: warn
+          retention-days: 7

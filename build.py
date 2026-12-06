@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 from pathlib import Path
+from scripts.reference_art import ART, svg as reference_svg
 
 ROOT = Path(__file__).resolve().parent
 DEST = ROOT / "dist"
@@ -344,6 +345,13 @@ def home():
              '<p>Try a shorter measurement task, or return to the full 31-tool directory.</p></div>'
              '<button id="tool-search-clear" type="button">Clear search</button></div>'
              '</section>')
+    body+=('<section class="wrap project-workflows" aria-labelledby="project-workflow-title"><span class="eyebrow">PLAN A COMPLETE MEASUREMENT TASK</span><h2 id="project-workflow-title">From the first measurement to your material list</h2><p>Each calculator has its own measured datum. Save named project snapshots and explicitly review transferred dimensions. Do not add overlapping material estimates together.</p><div class="project-workflow-grid">'+
+      ''.join('<article><h3>'+esc(title)+'</h3><p>'+esc(note)+'</p><ol>'+''.join('<li><a href="/'+esc(slug)+'/">'+esc(label)+'</a></li>' for slug,label in steps)+'</ol></article>' for title,note,steps in [
+       ("Build a deck","Review board coverage, framing quantities and separate railing dimensions.",[("deck-board-calculator","Board rows and final rip"),("deck-material-calculator","Deck material estimate"),("baluster-spacing-calculator","Baluster clear spacing"),("lumber-price-calculator","Compare stock quotations")]),
+       ("Frame a wall","Choose level or rake geometry and measure every opening independently.",[("wall-stud-calculator","Level stud stations"),("stud-calculator","Sloping wall studs"),("framing-calculator","Doors and windows"),("square-layout-calculator","Diagonal review")]),
+       ("Plan a roof and stair","Keep horizontal roof runs and finished floor rise separate.",[("roof-pitch-calculator","Pitch conversion"),("rafter-calculator","Rafter reference"),("stair-calculator","Rise and tread run"),("stair-stringer-calculator","Stringer geometry")]),
+       ("Lay out a cabinet interior","Use inside cabinet dimensions and measured hardware before drilling.",[("shelf-spacing-calculator","Shelf positions"),("hole-spacing-calculator","Drilling centers"),("equal-spacing-calculator","Repeated marks"),("lumber-price-calculator","Lumber quote")])
+      ])+'</div></section>')
     body+= ('<section class="wrap trust-strip"><div><span class="eyebrow">REPRODUCIBLE BY DESIGN</span><h2>Measure, inspect, take it to the bench.</h2></div>'
             '<div><b>01 / Input</b><p>US customary inches and feet, with millimeters, centimeters and meters one click away.</p></div>'
             '<div><b>02 / Check</b><p>Visible formulas, explicit assumptions, precise dimensions.</p></div>'
@@ -374,6 +382,13 @@ def home():
              'Review the <a href="https://github.com/garrison2025/Woodworking_Calculator" rel="noopener noreferrer">source code and automated tests</a>; physical workshop validation remains separate.</p>'
              '</section>')
     return page("Free Woodworking Calculators & Layout Tools","Explore 31 free woodworking calculators for studs, decking, rafters, stairs, shelves and lumber layouts. Check measured diagrams; export CSV and PDF.",body)
+
+def reference_figure(slug):
+    if slug not in ART:
+        return ""
+    caption=ART[slug][0]
+    return (f'<figure class="reference-figure"><img src="/assets/reference/{esc(slug)}.svg" width="580" height="300" loading="lazy" decoding="async" alt="{esc(caption)}">'
+            f'<figcaption>{esc(caption)}. Original WoodLayout illustration; not to scale. Use actual measured values.</figcaption></figure>')
 
 def tool_page(t):
     intent = INTENTS[t["slug"]]
@@ -876,7 +891,7 @@ def tool_page(t):
            '<div class="content-block proof" id="calculation-method"><span class="eyebrow">REPRODUCIBLE METHOD</span><h2>Worked example and independent verification</h2>'
            f'<p>{esc(t["desc"])}</p>'+task_note+
            f'<h3>Reproducible example</h3><p>{esc(t["example"])}</p>'
-            +guidance+
+            +reference_figure(t["slug"])+guidance+
             f'<section class="field-verification" aria-label="Independent measurement review"><h3>How to independently verify your result</h3><p>{esc(FIELD_CHECKS[t["slug"]])}</p><p class="field-caution">Use actual measured reference faces and the numeric CSV. This is a review prompt, not a completed field inspection or structural approval.</p></section>'
             '<h3>Assumptions and limits</h3>'
            '<h3 class="print-only-heading">Worksheet assumptions &amp; safety limits</h3>'
@@ -1000,6 +1015,11 @@ def build():
     shutil.copyfile(ROOT/"src"/"framing-review-versions.mjs",assets/"framing-review-versions.mjs")
     shutil.copyfile(ROOT/"src"/"style.css",assets/"style.css")
     shutil.copyfile(ROOT/"src"/"theme.mjs",assets/"theme.mjs")
+    reference_dir=assets/"reference"
+    reference_dir.mkdir()
+    for slug in ART:
+        assert slug in INTENTS
+        (reference_dir/(slug+".svg")).write_text(reference_svg(slug),encoding="utf-8")
     write("/",home())
     for t in TOOLS: write("/"+t["slug"]+"/",tool_page(t))
     for k,(name,slug) in CATS.items():
@@ -1041,7 +1061,10 @@ def build():
     (DEST/"_headers").write_text(headers, encoding="utf-8")
     if INDEXABLE:
         urls=["/"]+[f"/{t['slug']}/" for t in TOOLS]+sorted(ACTIVE_CATEGORIES)+list(pages)
-        xml='<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<url><loc>'+esc(SITE_URL+url)+'</loc></url>' for url in urls)+'</urlset>'
+        xml='<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">'+''.join(
+            '<url><loc>'+esc(SITE_URL+url)+'</loc>'+
+            ('<image:image><image:loc>'+esc(SITE_URL+"/assets/reference/"+url.strip("/")+".svg")+'</image:loc></image:image>' if url.strip("/") in ART else "")+
+            '</url>' for url in urls)+'</urlset>'
         (DEST/"sitemap.xml").write_text(xml,encoding="utf-8")
         robots = [
             "# Public search and user-requested retrieval crawlers",
