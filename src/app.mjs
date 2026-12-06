@@ -2370,7 +2370,9 @@ async function initializeCalculator(){
     zoomMinus.disabled=percent<=60;
     zoomPlus.disabled=percent>=250;
   };
+  let invalidateAlternativeIfChanged=()=>{};
   function render(){
+    invalidateAlternativeIfChanged();
     geometryIndexEnabled=false;
     geometryStart.hidden=true;
     // Flush a queued event frame when another action calls render directly.
@@ -3316,6 +3318,10 @@ async function initializeCalculator(){
     // Reset, restore, shared-link import and scenario actions can alter the
     // primary form programmatically. Revalidate the canonical signature at export.
     const signature=()=>JSON.stringify(values());
+    invalidateAlternativeIfChanged=()=>{
+      if(!saved)return;
+      try{if(saved.signature!==signature())clear()}catch{clear()}
+    };
     get("run").addEventListener("click",()=>{
       clear();
       try{
