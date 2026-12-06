@@ -1,4 +1,4 @@
-import {safeCompute,convertToInches,convertFromInches,convertEditableLength,inchFraction} from "./calcs.mjs";
+import {safeCompute,convertToInches,convertFromInches,convertEditableLength,inchFraction,workshopVariant} from "./calcs.mjs";
 import {createMeasurementFragment,parseMeasurementFragment} from "./measurement-links.mjs";
 import {buildMeasurementFile,parseMeasurementFile,PROJECT_STORAGE_KEY,parseProjectLibrary,
   projectSnapshot,saveProjectSnapshot,removeProjectSnapshot,transferTargets,createTransferFragment,parseTransferFragment} from "./measurement-files.mjs";
@@ -3299,6 +3299,61 @@ async function initializeCalculator(){
     else if(imported==="rejected")
       status.textContent="Invalid or incomplete measurement link ignored; default inputs restored.";
   };
+  // Optional, independently exported alternative geometry studies.
+  // Any primary or alternative edit invalidates the result immediately.
+  const variant=document.querySelector("#workshop-variant");
+  if(variant){
+    const get=id=>document.getElementById("variant-"+id);
+    let saved=null;
+    const clear=()=>{
+      saved=null;get("results").hidden=true;get("export").disabled=true;
+      get("metrics").replaceChildren();get("table").tHead.replaceChildren();get("table").tBodies[0].replaceChildren();
+      get("status").textContent="Inputs changed. Calculate again.";
+    };
+    form.addEventListener("input",clear);form.addEventListener("change",clear);
+    units.addEventListener("change",clear);
+    variant.addEventListener("input",clear);
+    // Reset, restore, shared-link import and scenario actions can alter the
+    // primary form programmatically. Revalidate the canonical signature at export.
+    const signature=()=>JSON.stringify(values());
+    get("run").addEventListener("click",()=>{
+      clear();
+      try{
+        flushInputRender();
+        if(!latest)throw Error("Correct the primary measurement first.");
+        const extra={};
+        for(const f of variant.querySelectorAll("[data-variant-key]")){
+          const raw=f.value.trim();
+          const v=f.dataset.variantKind==="L"?parseEditableLength(raw,"in"):raw===""?NaN:Number(raw);
+          if(v===null||!Number.isFinite(v))throw Error("Invalid alternative measurement.");
+          extra[f.dataset.variantKey]=v;
+        }
+        const data=workshopVariant(slug,values(),extra);
+        saved={data,signature:signature()};
+        for(const m of data.metrics){
+          const card=document.createElement("article"),label=document.createElement("span"),value=document.createElement("strong");
+          card.className="metric";label.textContent=m.label;value.textContent=Number(m.value.toPrecision(10))+(m.kind==="L"?" in":m.kind==="A"?"°":"");card.append(label,value);get("metrics").append(card);
+        }
+        const columns=scheduleColumns(data.rows,"in");
+        const header=document.createElement("tr");
+        for(const col of columns){const el=document.createElement("th");el.scope="col";el.textContent=col.label;header.append(el)}
+        get("table").tHead.append(header);
+        for(const row of data.rows){
+          const tr=document.createElement("tr");
+          for(const col of columns){const el=document.createElement("td"),val=row[col.key];el.textContent=val===null?"—":String(val);tr.append(el)}
+          get("table").tBodies[0].append(tr);
+        }
+        get("status").textContent=data.note;get("results").hidden=false;get("export").disabled=false;
+      }catch(e){clear();get("status").textContent="Cannot calculate: "+e.message}
+    });
+    get("export").addEventListener("click",()=>{
+      try{
+        flushInputRender();
+        if(!saved||!latest||saved.signature!==signature()){clear();return}
+        save(slug+"-alternative.csv",buildScheduleCsv(saved.data.rows,"in",saved.data.note),"text/csv;charset=utf-8");
+      }catch(e){clear();get("status").textContent=e.message}
+    });
+  }
   // Independent, explicitly run single-profile cut list. No automatic
   // recomputation or stale result downloads after any input changes.
   const optimizer=document.querySelector("#stock-optimizer");

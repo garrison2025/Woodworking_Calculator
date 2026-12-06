@@ -1714,3 +1714,5 @@ tbody tr:nth-child(2n){background:#fafbf8}
 .project-workflow-grid ol{padding-left:20px;display:grid;gap:10px;font-size:13px}
 .project-workflow-grid a{color:var(--green);text-decoration:underline;text-underline-offset:3px}
 @media print{.reference-figure,.project-workflows{display:none!important}}
+
+.workshop-variant{margin-bottom:28px}.workshop-variant [hidden]{display:none!important}.workshop-variant .table-scroll{max-width:100%;overflow:auto}.workshop-variant table{min-width:560px}.workshop-variant .stock-optimizer-actions{margin-top:14px}@media print{.workshop-variant{display:none!important}}
