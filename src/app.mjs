@@ -4,7 +4,7 @@ import {buildMeasurementFile,parseMeasurementFile,PROJECT_STORAGE_KEY,parseProje
   projectSnapshot,saveProjectSnapshot,removeProjectSnapshot,transferTargets,createTransferFragment,parseTransferFragment} from "./measurement-files.mjs";
 import {parseEditableLength,assessPrintRulers} from "./length-entry.mjs";
 import {buildMarkingTemplate} from "./print-templates.mjs";
-import {buildScheduleCsv,buildMetricsCsv,scheduleColumns,parseLinearStockInput,optimizeLinearStock} from "./cut-list.mjs";
+import {buildScheduleCsv,buildMetricsCsv,scheduleColumns,formatScheduleCell,parseLinearStockInput,optimizeLinearStock} from "./cut-list.mjs";
 import {makeFramingStationLedger,auditMeasuredFramingFits,assessFramingPurchaseReview} from "./framing-stations.mjs";
 import {makeFramingReviewVersion,validateFramingReviewVersion,
   compareFramingReviewVersions,framingReviewVersionNote,
@@ -3306,15 +3306,26 @@ async function initializeCalculator(){
   const variant=document.querySelector("#workshop-variant");
   if(variant){
     const get=id=>document.getElementById("variant-"+id);
-    let saved=null;
+    let saved=null,studyUnit="in";
     const clear=()=>{
-      saved=null;get("results").hidden=true;get("export").disabled=true;
+      saved=null;get("results").hidden=true;get("export").disabled=true;get("export-metrics").disabled=true;
       get("metrics").replaceChildren();get("table").tHead.replaceChildren();get("table").tBodies[0].replaceChildren();
       get("status").textContent="Inputs changed. Calculate again.";
     };
     form.addEventListener("input",clear);form.addEventListener("change",clear);
     units.addEventListener("change",clear);
     variant.addEventListener("input",clear);
+    get("unit").addEventListener("change",()=>{
+      const next=get("unit").value;
+      const lengths=[...variant.querySelectorAll('[data-variant-kind="L"]')];
+      const parsed=lengths.map(f=>parseEditableLength(f.value,studyUnit));
+      clear();
+      if(parsed.some(v=>v===null)){
+        get("unit").value=studyUnit;get("status").textContent="Correct all study lengths before changing units.";return;
+      }
+      lengths.forEach((f,i)=>f.value=String(convertEditableLength(parsed[i],studyUnit,next)));
+      studyUnit=next;get("status").textContent="Study lengths converted. Calculate again.";
+    });
     // Reset, restore, shared-link import and scenario actions can alter the
     // primary form programmatically. Revalidate the canonical signature at export.
     const signature=()=>JSON.stringify(values());
@@ -3330,33 +3341,48 @@ async function initializeCalculator(){
         const extra={};
         for(const f of variant.querySelectorAll("[data-variant-key]")){
           const raw=f.value.trim();
-          const v=f.dataset.variantKind==="L"?parseEditableLength(raw,"in"):raw===""?NaN:Number(raw);
+          const v=f.dataset.variantKind==="L"?parseEditableLength(raw,studyUnit):raw===""?NaN:Number(raw);
           if(v===null||!Number.isFinite(v))throw Error("Invalid alternative measurement.");
-          extra[f.dataset.variantKey]=v;
+          extra[f.dataset.variantKey]=f.dataset.variantKind==="L"?convertToInches(v,studyUnit):v;
         }
         const data=workshopVariant(slug,values(),extra);
-        saved={data,signature:signature()};
+        saved={data,signature:signature(),unit:studyUnit};
+        const metricText=m=>{
+          const metric=["mm","cm","m"].includes(studyUnit);
+          const value=m.kind==="L"?convertFromInches(m.value,studyUnit):
+            m.kind==="FT2"&&metric?m.value*.09290304:m.kind==="FT"&&metric?m.value*.3048:m.value;
+          const suffix=({L:studyUnit,A:"°",D:"%",P:"/ 12",FT:metric?"m":"ft",FT2:metric?"m²":"ft²",BF:"board ft",N:""})[m.kind]||"";
+          return (Number(value.toPrecision(10))+" "+suffix).trim();
+        };
         for(const m of data.metrics){
           const card=document.createElement("article"),label=document.createElement("span"),value=document.createElement("strong");
-          card.className="metric";label.textContent=m.label;value.textContent=Number(m.value.toPrecision(10))+(m.kind==="L"?" in":m.kind==="A"?"°":"");card.append(label,value);get("metrics").append(card);
+          card.className="metric";label.textContent=m.label;value.textContent=metricText(m);card.append(label,value);get("metrics").append(card);
         }
-        const columns=scheduleColumns(data.rows,"in");
+        const columns=scheduleColumns(data.rows,studyUnit);
         const header=document.createElement("tr");
         for(const col of columns){const el=document.createElement("th");el.scope="col";el.textContent=col.label;header.append(el)}
         get("table").tHead.append(header);
-        for(const row of data.rows){
+        for(const row of data.rows.slice(0,160)){
           const tr=document.createElement("tr");
-          for(const col of columns){const el=document.createElement("td"),val=row[col.key];el.textContent=val===null?"—":String(val);tr.append(el)}
+          for(const col of columns){const el=document.createElement("td");el.textContent=formatScheduleCell(row,col,studyUnit)||"—";tr.append(el)}
           get("table").tBodies[0].append(tr);
         }
-        get("status").textContent=data.note;get("results").hidden=false;get("export").disabled=false;
+        get("row-count").textContent="Showing "+Math.min(160,data.rows.length)+" of "+data.rows.length+" rows. CSV contains every row.";
+        get("status").textContent=data.note;get("results").hidden=false;get("export").disabled=false;get("export-metrics").disabled=false;
       }catch(e){clear();get("status").textContent="Cannot calculate: "+e.message}
     });
     get("export").addEventListener("click",()=>{
       try{
         flushInputRender();
         if(!saved||!latest||saved.signature!==signature()){clear();return}
-        save(slug+"-alternative.csv",buildScheduleCsv(saved.data.rows,"in",saved.data.note),"text/csv;charset=utf-8");
+        save(slug+"-alternative.csv",buildScheduleCsv(saved.data.rows,saved.unit,saved.data.note),"text/csv;charset=utf-8");
+      }catch(e){clear();get("status").textContent=e.message}
+    });
+    get("export-metrics").addEventListener("click",()=>{
+      try{
+        flushInputRender();
+        if(!saved||!latest||saved.signature!==signature()){clear();return}
+        save(slug+"-alternative-metrics.csv",buildMetricsCsv(saved.data.metrics,saved.unit,saved.data.note),"text/csv;charset=utf-8");
       }catch(e){clear();get("status").textContent=e.message}
     });
   }

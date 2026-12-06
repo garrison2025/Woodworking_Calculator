@@ -27,6 +27,7 @@ const csvEscape=(value,isNumeric=false)=>{
 const titleCase=(key)=>key.replace(/([A-Z])/g," $1").replace(/^./,ch=>ch.toUpperCase());
 const fieldType=(key,records)=>{
   if(/AreaFt2$/.test(key))return "area";
+  if(key==="facePitchPer12")return "plain";
   // Board-foot volume is cubic wood pricing (NOT a linear inch measurement).
   // Quotes, taxes and quantities are monetary or count columns.
   if(/^(?:boardFeetPerPiece|orderedBoardFeet|pricePerBoardFoot|subtotal|taxAmount|totalCost|quantity)$/.test(key))return "plain";
@@ -73,6 +74,10 @@ const converted=(key,value,kind,unit)=>{
   return String(value);
 };
 
+// Screen preview and CSV use the same unit-aware value conversion.
+export function formatScheduleCell(row,column,unit){
+  return converted(column.key,row[column.key],column.kind,unit);
+}
 /**
  * @returns {string} Excel-compatible RFC4180 quoted CSV, with BOM and CRLF.
  * Header physical units match the selected unit. Numeric cells are plain
