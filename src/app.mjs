@@ -1,8 +1,10 @@
-import {safeCompute,convertToInches,convertFromInches,convertEditableLength,inchFraction} from "./calcs.mjs";
+import {safeCompute,convertToInches,convertFromInches,convertEditableLength,inchFraction,workshopVariant} from "./calcs.mjs";
 import {createMeasurementFragment,parseMeasurementFragment} from "./measurement-links.mjs";
-import {buildMeasurementFile,parseMeasurementFile} from "./measurement-files.mjs";
-import {parseEditableLength} from "./length-entry.mjs";
-import {buildScheduleCsv,buildMetricsCsv,scheduleColumns} from "./cut-list.mjs";
+import {buildMeasurementFile,parseMeasurementFile,PROJECT_STORAGE_KEY,parseProjectLibrary,
+  projectSnapshot,saveProjectSnapshot,removeProjectSnapshot,transferTargets,createTransferFragment,parseTransferFragment} from "./measurement-files.mjs";
+import {parseEditableLength,assessPrintRulers} from "./length-entry.mjs";
+import {buildMarkingTemplate} from "./print-templates.mjs";
+import {buildScheduleCsv,buildMetricsCsv,scheduleColumns,formatScheduleCell,parseLinearStockInput,optimizeLinearStock} from "./cut-list.mjs";
 import {makeFramingStationLedger,auditMeasuredFramingFits,assessFramingPurchaseReview} from "./framing-stations.mjs";
 import {makeFramingReviewVersion,validateFramingReviewVersion,
   compareFramingReviewVersions,framingReviewVersionNote,
@@ -28,6 +30,7 @@ async function initializeCalculator(){
   };
   reviewInvalid?.addEventListener("click",()=>{
     if(!reviewField||!reviewField.isConnected||reviewField.closest("[hidden]"))return;
+    if(inputDetail){inputDetail.value="professional";syncInputDetail()}
     // A targeted validation error may belong to advanced stock options.
     // Expand its existing disclosure before scrolling/focusing the real input.
     const details=reviewField.closest("details");
@@ -2298,7 +2301,8 @@ async function initializeCalculator(){
   // keyboard and screen-reader users must see that stale results are disabled.
   const syncResultActions=()=>{
     const enabled=!!latest;
-    for(const button of [copy,csv,svg,print,share,measurementSave])if(button)button.disabled=!enabled;
+    for(const button of [copy,csv,svg,print,share,measurementSave,document.querySelector("#open-drawing-viewer")])if(button)button.disabled=!enabled;
+    if(!enabled&&document.querySelector("#drawing-viewer")?.open)document.querySelector("#drawing-viewer").close();
     if(stockExport)stockExport.disabled=!latest?.stockCuts?.length;
     if(stockAuditExport)stockAuditExport.disabled=!latest?.stockAudit?.enabled||!latest?.stockAudit?.rows?.length;
     if(stockReuseExport)stockReuseExport.disabled=!latest?.stockReusePlan?.enabled||
@@ -2310,11 +2314,51 @@ async function initializeCalculator(){
     if(deckBudgetExport)deckBudgetExport.disabled=!latest?.deckPurchaseRows?.length;
     if(deckFastenerExport)deckFastenerExport.disabled=!latest?.deckFastenerRows?.length;
   };
+  // Basic mode only hides explicitly optional default settings. Edited values
+  // stay visible; required geometry, mode selectors and all results are unchanged.
+  const inputDetail=document.querySelector("#workbench-mode");
+  const optionalKeys=new Set(({
+    "framing-calculator":["opening2Start","opening2Width","opening2Height","opening2Sill","opening3Start","opening3Width","opening3Height","opening3Sill","studUnitPrice","headerUnitPrice","sillUnitPrice"],
+    "deck-board-calculator":["boardEndTrim","boardCrosscutKerf"],
+    "soffit-calculator":["fasciaOffset"],
+    "stair-calculator":["landing"],
+    "deck-material-calculator":["boardUnitPrice","fastenerPackPrice","joistUnitPrice","minEndBearing","joistStockLength"],
+    "segmented-bowl-calculator":["outerStep","innerStep","ringOversize","ringKerf"],
+    "equal-spacing-calculator":["left","right","itemWidth"],
+    "hip-roof-calculator":["roofKerf"],
+    "shelf-spacing-calculator":["top","bottom"],
+    "stair-stringer-calculator":["lowerFinish","nosing","upperLandingDepth","lowerSupportRun","upperSupportRun","lowerSupportVerticalOffset","upperSupportVerticalOffset","lowerEndCutRun","upperEndCutRun","blankEndAllowance","measuredBlankLength"],
+    "roof-sheathing-calculator":["roofKerf"],
+    "diagonal-brace-calculator":["setback"]
+  })[slug]||[]);
+  const syncInputDetail=()=>{
+    const basic=inputDetail?.value==="basic";
+    let hiddenCount=0;
+    for(const field of tool.inputs){
+      const control=form.elements.namedItem(field.key),wrap=control?.closest(".field");
+      if(!wrap)continue;
+      let hide=false;
+      if(basic&&optionalKeys.has(field.key)&&isActiveField(field)){
+        // Secondary opening values must remain visible together once enabled.
+        const match=/^opening([23])/.exec(field.key);
+        const openingActive=match&&Number(formValue("opening"+match[1]+"Width"))!==0;
+        const val=readInput(field,formValue(field.key));
+        const canonical=field.kind==="L"&&Number.isFinite(val)?convertToInches(val,unit):val;
+        hide=!openingActive&&Number.isFinite(canonical)&&Math.abs(canonical-field.value)<=1e-9;
+      }
+      wrap.classList.toggle("basic-default-hidden",hide);
+      if(hide)hiddenCount++;
+    }
+    const note=document.querySelector("#workbench-mode-note");
+    if(note)note.textContent=basic?hiddenCount+" unchanged optional fields hidden. Choose Professional to edit them; results are unchanged.":"All applicable measurements are shown. Advanced stock offers retain their own disclosure.";
+  };
+  inputDetail?.addEventListener("change",syncInputDetail);
   const refreshConditionalFields=()=>{
     for(const field of tool.inputs){
       if(!field.showWhen)continue;
       form.elements.namedItem(field.key).closest("[data-show-when]").hidden=!isActiveField(field);
     }
+    syncInputDetail();
   };
   // The visible percentage and accessible reset name describe the actual
   // schematic zoom, not the physical print scale (which is never 1:1).
@@ -2326,7 +2370,9 @@ async function initializeCalculator(){
     zoomMinus.disabled=percent<=60;
     zoomPlus.disabled=percent>=250;
   };
+  let invalidateAlternativeIfChanged=()=>{};
   function render(){
+    invalidateAlternativeIfChanged();
     geometryIndexEnabled=false;
     geometryStart.hidden=true;
     // Flush a queued event frame when another action calls render directly.
@@ -2628,6 +2674,212 @@ async function initializeCalculator(){
       convertEditableLength(field.value,"in",unit):field.value;
     return {key:field.key,value:String(fallback)};
   });
+  const projectName=document.querySelector("#project-name"),
+    projectNames=document.querySelector("#project-names"),
+    projectStatus=document.querySelector("#project-status"),
+    projectTools=document.querySelector("#project-tools");
+  const readLibrary=()=>parseProjectLibrary(localStorage.getItem(PROJECT_STORAGE_KEY));
+  const storeLibrary=library=>{
+    localStorage.setItem(PROJECT_STORAGE_KEY,JSON.stringify(library));
+    document.querySelector("#project-report-results")?.replaceChildren();
+  };
+  const refreshProjects=()=>{
+    if(!projectNames||!projectTools||!projectName)return;
+    projectNames.replaceChildren();projectTools.replaceChildren();
+    const library=readLibrary();
+    for(const p of library.projects){
+      const option=document.createElement("option");option.value=p.name;
+      projectNames.append(option);
+    }
+    const active=library.projects.find(p=>p.name===projectName.value.trim());
+    if(active){
+      const title=document.createElement("p");
+      title.textContent=active.snapshots.length+" calculator snapshot(s) in this project:";
+      projectTools.append(title);
+      const list=document.createElement("ul");
+      for(const row of active.snapshots){
+        const item=document.createElement("li"),link=document.createElement("a");
+        link.href="/"+row.slug+"/";link.textContent=row.slug.replace(/-/g," ");
+        item.append(link);list.append(item);
+      }
+      projectTools.append(list);
+    }
+  };
+  const projectAction=action=>()=>{
+    try{flushInputRender();action();refreshProjects()}
+    catch(e){if(projectStatus)projectStatus.textContent="Project operation failed: "+e.message}
+  };
+  document.querySelector("#project-save")?.addEventListener("click",projectAction(()=>{
+    if(!latest)throw Error("Correct the calculation before saving.");
+    const content=buildMeasurementFile({slug,unit,fraction:fraction.value,
+      currency:currency?currencyCode():null,fields:currentMeasurementFields()});
+    storeLibrary(saveProjectSnapshot(readLibrary(),projectName.value,slug,content));
+    projectStatus.textContent="Saved this tool in your local project. A same-tool snapshot is replaced; other tools are kept.";
+  }));
+  document.querySelector("#project-restore")?.addEventListener("click",projectAction(()=>{
+    const content=projectSnapshot(readLibrary(),projectName.value.trim(),slug);
+    if(!content)throw Error("This project has no snapshot for the current tool.");
+    const snapshot=parseMeasurementFile(content,{slug,fields:tool.inputs,allowedCurrencies:availableCurrencies});
+    applyValidatedMeasurementSnapshot(snapshot);
+    if(window.location.hash.startsWith("#measure=")||window.location.hash.startsWith("#transfer="))
+      window.history.replaceState(null,"",window.location.pathname+window.location.search);
+    document.querySelector("#transfer-pending")?.setAttribute("hidden","");
+    schedulePage=0;zoom=1;render();
+    projectStatus.textContent="Project measurements restored. Repeat all physical inspection and purchase checks.";
+  }));
+  document.querySelector("#project-remove")?.addEventListener("click",projectAction(()=>{
+    if(!projectSnapshot(readLibrary(),projectName.value.trim(),slug))
+      throw Error("No snapshot to remove.");
+    storeLibrary(removeProjectSnapshot(readLibrary(),projectName.value,slug));
+    projectStatus.textContent="Removed this tool snapshot. Other project tools remain.";
+  }));
+  document.querySelector("#project-export")?.addEventListener("click",projectAction(()=>{
+    save("woodlayout-project-library.json",JSON.stringify(readLibrary(),null,2),"application/json;charset=utf-8");
+    projectStatus.textContent="Project library exported. Keep the backup on your device.";
+  }));
+  document.querySelector("#project-import")?.addEventListener("change",async event=>{
+    const file=event.target.files?.[0];event.target.value="";
+    if(!file)return;
+    try{
+      if(file.size>1000000)throw Error("Library file exceeds 1 MB.");
+      const library=parseProjectLibrary(await file.text());
+      if(!window.confirm("Replace the entire local project library? Export your current library first if needed."))return;
+      storeLibrary(library);refreshProjects();
+      projectStatus.textContent="Local library replaced. Restore individual tool snapshots explicitly.";
+    }catch(e){projectStatus.textContent="Library import rejected; existing data kept. "+e.message}
+  });
+  // Recompute saved inputs against the current calculator version, not
+  // cached results. Each tool remains a separate takeoff: deck, roof and
+  // framing worksheets may describe the SAME physical material.
+  document.querySelector("#project-report")?.addEventListener("click",async()=>{
+    const button=document.querySelector("#project-report"),panel=document.querySelector("#project-report-results");
+    if(!button||!panel)return;
+    button.disabled=true;panel.replaceChildren();
+    try{
+      const name=projectName.value.trim(),project=readLibrary().projects.find(p=>p.name===name);
+      if(!project?.snapshots.length)throw Error("Choose a saved project first.");
+      const report=await Promise.all(project.snapshots.map(async entry=>{
+        try{
+          const definition=entry.slug===slug?tool:await fetch("/assets/tool-config/"+encodeURIComponent(entry.slug)+".json").then(r=>{
+            if(!r.ok)throw Error("Calculator configuration unavailable.");
+            return r.json();
+          });
+          if(definition.slug!==entry.slug)throw Error("Calculator identity mismatch.");
+          const allowed=["framing-calculator","deck-material-calculator","lumber-price-calculator"].includes(entry.slug)?
+            ["USD","CAD","GBP","EUR","AUD","BRL","MXN"]:[];
+          const snapshot=parseMeasurementFile(entry.content,{slug:entry.slug,fields:definition.inputs,allowedCurrencies:allowed});
+          const candidate={};
+          for(const field of definition.inputs){
+            const active=!field.showWhen||String(snapshot.inputs[field.showWhen.split(":")[0]])===field.showWhen.split(":")[1];
+            candidate[field.key]=active?(field.kind==="L"?convertToInches(Number(snapshot.inputs[field.key]),snapshot.unit):Number(snapshot.inputs[field.key])):field.value;
+          }
+          const computed=safeCompute(entry.slug,candidate);
+          if(!computed.ok)throw Error(computed.error);
+          return {slug:entry.slug,title:definition.title,snapshot,data:computed.data,limit:definition.limit};
+        }catch(error){return {slug:entry.slug,error:error.message}}
+      }));
+      if(projectName.value.trim()!==name||JSON.stringify(readLibrary().projects.find(p=>p.name===name))!==JSON.stringify(project))
+        throw Error("Project changed during recalculation; run the report again.");
+      const heading=document.createElement("h3");heading.textContent="Project takeoff · "+name;panel.append(heading);
+      const note=document.createElement("p");note.textContent="Separate source worksheets, not an additive purchase total. Overlapping tools may describe the same materials. Review quantities and currency before ordering.";panel.append(note);
+      for(const entry of report){
+        const section=document.createElement("section"),title=document.createElement("h4");
+        title.textContent=entry.title||entry.slug;section.append(title);
+        if(entry.error){
+          const msg=document.createElement("p");msg.textContent="Not included: "+entry.error;section.append(msg);panel.append(section);continue;
+        }
+        const dl=document.createElement("dl");
+        for(const m of entry.data.metrics){
+          if(!Number.isFinite(m.value))continue;
+          const dt=document.createElement("dt"),dd=document.createElement("dd");
+          dt.textContent=m.label;
+          dd.textContent=(m.kind==="L"?Number(convertFromInches(m.value,entry.snapshot.unit).toPrecision(10))+" "+entry.snapshot.unit:
+            m.kind==="C"?(entry.snapshot.currency||"USD")+" "+m.value.toFixed(2):
+            Number(m.value.toPrecision(10))+" "+({N:"count",A:"°",P:":12",D:"%",FT:"ft",FT2:"ft²",BF:"board ft"}[m.kind]||"")).trim();
+          dl.append(dt,dd);
+        }
+        section.append(dl);
+        const metrics=document.createElement("button");metrics.type="button";metrics.className="btn secondary";
+        metrics.textContent="Export worksheet metrics CSV";metrics.addEventListener("click",()=>save(entry.slug+"-project-metrics.csv",
+          buildMetricsCsv(entry.data.metrics,entry.snapshot.unit,entry.limit,entry.snapshot.currency||"USD"),"text/csv;charset=utf-8"));
+        section.append(metrics);
+        if(entry.data.rows.length){
+          const cuts=document.createElement("button");cuts.type="button";cuts.className="btn secondary";
+          cuts.textContent="Export source schedule CSV ("+entry.data.rows.length+" rows)";cuts.addEventListener("click",()=>save(entry.slug+"-project-schedule.csv",
+            buildScheduleCsv(entry.data.rows,entry.snapshot.unit,entry.limit),"text/csv;charset=utf-8"));section.append(cuts);
+        }
+        panel.append(section);
+      }
+      const backup=document.createElement("button");backup.type="button";backup.className="btn secondary";backup.textContent="Export project takeoff JSON";
+      backup.addEventListener("click",()=>save("woodlayout-project-takeoff.json",JSON.stringify({format:"woodlayout-takeoff-v1",project:name,note:"Separate worksheets, not additive. No structural or purchase approval.",worksheets:report},null,2),"application/json;charset=utf-8"));
+      panel.append(backup);
+      projectStatus.textContent=report.filter(e=>!e.error).length+" of "+report.length+" saved worksheets recalculated. Review each separately.";
+    }catch(e){projectStatus.textContent="Project report unavailable: "+e.message}
+    finally{button.disabled=false}
+  });
+  projectName?.addEventListener("input",()=>document.querySelector("#project-report-results")?.replaceChildren());
+  projectName?.addEventListener("input",projectAction(()=>{}));
+  try{refreshProjects()}catch(e){if(projectStatus)projectStatus.textContent="Local project storage unavailable or invalid. "+e.message}
+  // Build handoff destinations from the explicit whitelist. Links are
+  // opt-in fragments, not automatic restores or indexable URL parameters.
+  const transferPanel=document.querySelector("#transfer-panel"),
+    transferButtons=document.querySelector("#transfer-targets"),
+    transferPending=document.querySelector("#transfer-pending"),
+    transferSummary=document.querySelector("#transfer-summary"),
+    transferApply=document.querySelector("#transfer-apply");
+  let incoming=null;
+  const toolName=s=>s.replace(/-/g," ");
+  for(const {target,keys} of transferTargets(slug)){
+    const button=document.createElement("button");button.type="button";button.className="btn secondary";
+    const labels=keys.map(key=>tool.inputs.find(f=>f.key===key)?.label||key);
+    button.textContent="Send "+labels.join(", ")+" → "+toolName(target);
+    button.addEventListener("click",()=>{
+      try{
+        flushInputRender();if(!latest)throw Error("Correct the source calculation first.");
+        const canonical=values(),selected=Object.fromEntries(keys.map(key=>[key,canonical[key]]));
+        window.location.assign("/"+target+"/"+createTransferFragment(slug,target,selected));
+      }catch(e){status.textContent="Transfer failed: "+e.message}
+    });
+    transferButtons?.append(button);
+  }
+  if(transferPanel&&transferButtons?.children.length)transferPanel.hidden=false;
+  const clearTransfer=()=>{
+    incoming=null;if(transferPending)transferPending.hidden=true;
+    if(window.location.hash.startsWith("#transfer="))
+      window.history.replaceState(null,"",window.location.pathname+window.location.search);
+  };
+  const offerTransfer=()=>{
+    if(!transferPending||!transferSummary||!transferApply)return;
+    incoming=null;
+    transferPending.hidden=!window.location.hash.startsWith("#transfer=");
+    if(transferPending.hidden)return;
+    try{
+      incoming=parseTransferFragment(window.location.hash,slug);
+      transferApply.disabled=false;
+      const parts=Object.entries(incoming.values).map(([key,value])=>{
+        const f=tool.inputs.find(field=>field.key===key);
+        if(!f)throw Error("The receiving field no longer exists.");
+        return f.label+": "+(f.kind==="L"?fmt(value):String(value));
+      });
+      transferSummary.textContent="From "+toolName(incoming.source)+": "+parts.join("; ")+". All other inputs remain unchanged. Confirm the same physical references.";
+    }catch(e){incoming=null;transferApply.disabled=true;transferSummary.textContent="Transfer rejected: "+e.message}
+  };
+  transferApply?.addEventListener("click",()=>{
+    if(!incoming)return;
+    try{
+      flushInputRender();
+      const next=Object.fromEntries(currentMeasurementFields().map(f=>[f.key,f.value]));
+      for(const [key,value] of Object.entries(incoming.values)){
+        const field=tool.inputs.find(f=>f.key===key);
+        next[key]=String(field.kind==="L"?convertEditableLength(value,"in",unit):value);
+      }
+      applyValidatedMeasurementSnapshot({unit,fraction:fraction.value,
+        currency:currency?currencyCode():null,inputs:next});
+      schedulePage=0;zoom=1;clearTransfer();render();
+      status.textContent="Transferred dimensions applied. Other settings retained; verify all measurement datums.";
+    }catch(e){transferSummary.textContent="Transfer not applied: "+e.message}
+  });
+  document.querySelector("#transfer-discard")?.addEventListener("click",clearTransfer);
   measurementSave?.addEventListener("click",()=>{
     if(!latest)return;
     try{
@@ -2731,6 +2983,69 @@ async function initializeCalculator(){
   zoomReset.addEventListener("click",()=>{
     zoom=1;applyDiagramZoom();requestAnimationFrame(syncKeyboardScrollRegions);
   });
+  // Read-only expanded drawing. Never modify the source SVG or its geometry.
+  const viewer=document.querySelector("#drawing-viewer"),openViewer=document.querySelector("#open-drawing-viewer");
+  const canvas=document.querySelector("#viewer-canvas");
+  if(viewer&&openViewer&&canvas){
+    const get=id=>document.getElementById(id);
+    let scale=1,labels=true,dark=true,drag=null;
+    const fit=()=>{
+      const sheet=canvas.querySelector("svg");
+      if(!sheet)return;
+      const vb=sheet.viewBox.baseVal;
+      const width=Math.max(1,Math.min(canvas.clientWidth-24,(canvas.clientHeight-24)*vb.width/Math.max(1,vb.height)));
+      sheet.style.width=(width*scale)+"px";sheet.style.height="auto";
+      get("viewer-zoom-status").textContent=Math.round(scale*100)+"% of fit";
+      get("viewer-zoom-out").disabled=scale<=1;get("viewer-zoom-in").disabled=scale>=4;
+      viewer.classList.toggle("viewer-no-labels",!labels);
+      viewer.classList.toggle("viewer-dark",dark);
+      get("viewer-labels").setAttribute("aria-pressed",String(labels));
+      get("viewer-theme").setAttribute("aria-pressed",String(dark));
+    };
+    const close=()=>{if(viewer.open)viewer.close()};
+    openViewer.addEventListener("click",()=>{
+      flushInputRender();
+      const source=diagram.querySelector("svg");
+      if(!latest||!source||viewer.open)return;
+      if(typeof viewer.showModal!=="function"){status.textContent="Use the existing diagram zoom controls in this browser.";return;}
+      const sheet=source.cloneNode(true);
+      sheet.removeAttribute("style");
+      sheet.classList.add("viewer-sheet");
+      sheet.querySelectorAll("[tabindex]").forEach(el=>el.removeAttribute("tabindex"));
+      sheet.querySelectorAll("[id]").forEach(el=>el.removeAttribute("id"));
+      canvas.replaceChildren(sheet);scale=1;labels=true;
+      viewer.showModal();fit();canvas.scrollLeft=0;canvas.scrollTop=0;canvas.focus({preventScroll:true});
+    });
+    get("viewer-close").addEventListener("click",close);
+    viewer.addEventListener("close",()=>{
+      drag=null;canvas.classList.remove("is-dragging");canvas.replaceChildren();
+      if(!openViewer.disabled)openViewer.focus({preventScroll:true});
+    });
+    get("viewer-zoom-in").addEventListener("click",()=>{scale=Math.min(4,scale+.5);fit()});
+    get("viewer-zoom-out").addEventListener("click",()=>{scale=Math.max(1,scale-.5);fit()});
+    get("viewer-fit").addEventListener("click",()=>{scale=1;fit();canvas.scrollLeft=0;canvas.scrollTop=0});
+    get("viewer-labels").addEventListener("click",()=>{labels=!labels;fit()});
+    get("viewer-theme").addEventListener("click",()=>{dark=!dark;fit()});
+    window.addEventListener("resize",()=>{if(viewer.open)fit()});
+    canvas.addEventListener("keydown",event=>{
+      const d={ArrowLeft:[-64,0],ArrowRight:[64,0],ArrowUp:[0,-64],ArrowDown:[0,64]}[event.key];
+      if(d){event.preventDefault();canvas.scrollLeft+=d[0];canvas.scrollTop+=d[1]}
+    });
+    // Native scrolling remains available on touch devices and trackpads.
+    canvas.addEventListener("pointerdown",e=>{
+      if(e.pointerType!=="mouse"||e.button!==0)return;
+      drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:canvas.scrollLeft,top:canvas.scrollTop};
+      canvas.setPointerCapture(e.pointerId);canvas.classList.add("is-dragging");
+    });
+    canvas.addEventListener("pointermove",e=>{
+      if(drag?.id!==e.pointerId)return;
+      canvas.scrollLeft=drag.left+drag.x-e.clientX;canvas.scrollTop=drag.top+drag.y-e.clientY;
+    });
+    for(const type of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(type,e=>{
+      if(drag?.id===e.pointerId){drag=null;canvas.classList.remove("is-dragging")}
+    });
+    window.addEventListener("beforeprint",close);
+  }
   copy.addEventListener("click",async()=>{
     if(!latest)return;
     const text=tool.title+"\n"+latest.metrics.map(m=>m.label+": "+fmt(m.value,m.kind)).join("\n")+"\n"+tool.limit;
@@ -2947,6 +3262,28 @@ async function initializeCalculator(){
     save(slug+"-"+unit+"-diagram.svg",clean.outerHTML,"image/svg+xml");
     status.textContent="SVG saved locally.";
   }});
+  document.querySelector("#download-marking-template")?.addEventListener("click",()=>{
+    try{
+      flushInputRender();if(!latest)throw Error("Correct the calculation before exporting.");
+      const paper=document.querySelector("#template-paper").value;
+      const template=buildMarkingTemplate(slug,latest,paper);
+      save(slug+"-"+paper+"-marking-reference.html",template.html,"text/html;charset=utf-8");
+      status.textContent="Saved "+template.pages+" nominal-scale marking page(s). Open the local HTML and print at Actual size; verify both ruler axes on each page.";
+    }catch(e){status.textContent="Marking template unavailable: "+e.message}
+  });
+  const paperMM=document.querySelector("#paper-mm"),paperInch=document.querySelector("#paper-inch"),
+    paperStatus=document.querySelector("#paper-scale-status");
+  const assessPaper=()=>{
+    if(!paperMM||!paperInch||!paperStatus)return;
+    const review=assessPrintRulers(paperMM.value,paperInch.value);
+    const messages={PENDING:"PENDING — measure both bars.",
+      INVALID:"Enter two positive measured decimal lengths.",
+      WITHIN:"WITHIN ±0.5% on both entered horizontal lengths. Not a printer certification or a 1:1 drawing.",
+      OUTSIDE:"OUTSIDE ±0.5% — reject this paper print and reprint at Actual size."};
+    paperStatus.textContent=messages[review.status];
+  };
+  paperMM?.addEventListener("input",assessPaper);
+  paperInch?.addEventListener("input",assessPaper);
   print.addEventListener("click",()=>{if(latest)window.print()});
   const applySharedMeasurements=()=>{
     clearResetUndo();
@@ -2964,7 +3301,170 @@ async function initializeCalculator(){
     else if(imported==="rejected")
       status.textContent="Invalid or incomplete measurement link ignored; default inputs restored.";
   };
+  // Optional, independently exported alternative geometry studies.
+  // Any primary or alternative edit invalidates the result immediately.
+  const variant=document.querySelector("#workshop-variant");
+  if(variant){
+    const get=id=>document.getElementById("variant-"+id);
+    let saved=null,studyUnit="in";
+    const clear=()=>{
+      saved=null;get("results").hidden=true;get("export").disabled=true;get("export-metrics").disabled=true;
+      get("metrics").replaceChildren();get("table").tHead.replaceChildren();get("table").tBodies[0].replaceChildren();
+      get("status").textContent="Inputs changed. Calculate again.";
+    };
+    form.addEventListener("input",clear);form.addEventListener("change",clear);
+    units.addEventListener("change",clear);
+    variant.addEventListener("input",clear);
+    get("unit").addEventListener("change",()=>{
+      const next=get("unit").value;
+      const lengths=[...variant.querySelectorAll('[data-variant-kind="L"]')];
+      const parsed=lengths.map(f=>parseEditableLength(f.value,studyUnit));
+      clear();
+      if(parsed.some(v=>v===null)){
+        get("unit").value=studyUnit;get("status").textContent="Correct all study lengths before changing units.";return;
+      }
+      lengths.forEach((f,i)=>f.value=String(convertEditableLength(parsed[i],studyUnit,next)));
+      studyUnit=next;get("status").textContent="Study lengths converted. Calculate again.";
+    });
+    // Reset, restore, shared-link import and scenario actions can alter the
+    // primary form programmatically. Revalidate the canonical signature at export.
+    const signature=()=>JSON.stringify(values());
+    invalidateAlternativeIfChanged=()=>{
+      if(!saved)return;
+      try{if(saved.signature!==signature())clear()}catch{clear()}
+    };
+    get("run").addEventListener("click",()=>{
+      clear();
+      try{
+        flushInputRender();
+        if(!latest)throw Error("Correct the primary measurement first.");
+        const extra={};
+        for(const f of variant.querySelectorAll("[data-variant-key]")){
+          const raw=f.value.trim();
+          const v=f.dataset.variantKind==="L"?parseEditableLength(raw,studyUnit):raw===""?NaN:Number(raw);
+          if(v===null||!Number.isFinite(v))throw Error("Invalid alternative measurement.");
+          extra[f.dataset.variantKey]=f.dataset.variantKind==="L"?convertToInches(v,studyUnit):v;
+        }
+        const data=workshopVariant(slug,values(),extra);
+        saved={data,signature:signature(),unit:studyUnit};
+        const metricText=m=>{
+          const metric=["mm","cm","m"].includes(studyUnit);
+          const value=m.kind==="L"?convertFromInches(m.value,studyUnit):
+            m.kind==="FT2"&&metric?m.value*.09290304:m.kind==="FT"&&metric?m.value*.3048:m.value;
+          const suffix=({L:studyUnit,A:"°",D:"%",P:"/ 12",FT:metric?"m":"ft",FT2:metric?"m²":"ft²",BF:"board ft",N:""})[m.kind]||"";
+          return (Number(value.toPrecision(10))+" "+suffix).trim();
+        };
+        for(const m of data.metrics){
+          const card=document.createElement("article"),label=document.createElement("span"),value=document.createElement("strong");
+          card.className="metric";label.textContent=m.label;value.textContent=metricText(m);card.append(label,value);get("metrics").append(card);
+        }
+        const columns=scheduleColumns(data.rows,studyUnit);
+        const header=document.createElement("tr");
+        for(const col of columns){const el=document.createElement("th");el.scope="col";el.textContent=col.label;header.append(el)}
+        get("table").tHead.append(header);
+        for(const row of data.rows.slice(0,160)){
+          const tr=document.createElement("tr");
+          for(const col of columns){const el=document.createElement("td");el.textContent=formatScheduleCell(row,col,studyUnit)||"—";tr.append(el)}
+          get("table").tBodies[0].append(tr);
+        }
+        get("row-count").textContent="Showing "+Math.min(160,data.rows.length)+" of "+data.rows.length+" rows. CSV contains every row.";
+        get("status").textContent=data.note;get("results").hidden=false;get("export").disabled=false;get("export-metrics").disabled=false;
+      }catch(e){clear();get("status").textContent="Cannot calculate: "+e.message}
+    });
+    get("export").addEventListener("click",()=>{
+      try{
+        flushInputRender();
+        if(!saved||!latest||saved.signature!==signature()){clear();return}
+        save(slug+"-alternative.csv",buildScheduleCsv(saved.data.rows,saved.unit,saved.data.note),"text/csv;charset=utf-8");
+      }catch(e){clear();get("status").textContent=e.message}
+    });
+    get("export-metrics").addEventListener("click",()=>{
+      try{
+        flushInputRender();
+        if(!saved||!latest||saved.signature!==signature()){clear();return}
+        save(slug+"-alternative-metrics.csv",buildMetricsCsv(saved.data.metrics,saved.unit,saved.data.note),"text/csv;charset=utf-8");
+      }catch(e){clear();get("status").textContent=e.message}
+    });
+  }
+  // Independent, explicitly run single-profile cut list. No automatic
+  // recomputation or stale result downloads after any input changes.
+  const optimizer=document.querySelector("#stock-optimizer");
+  if(optimizer){
+    const get=id=>document.getElementById("optimizer-"+id);
+    let stockResult=null;
+    const clearStock=()=>{
+      stockResult=null;get("results").hidden=true;get("export").disabled=true;
+      get("metrics").replaceChildren();get("candidates").replaceChildren();
+      get("table").tHead.replaceChildren();get("table").tBodies[0].replaceChildren();
+    };
+    const showStatus=message=>{get("status").textContent=message};
+    const length=(v,u)=>Number(convertFromInches(v,u).toPrecision(10)).toString()+" "+u;
+    const quote=(v,c)=>c+" "+v.toFixed(2);
+    const cell=(row,value,tag="td")=>{
+      const el=document.createElement(tag);el.textContent=value;row.append(el);return el;
+    };
+    optimizer.addEventListener("input",()=>{
+      clearStock();showStatus("Inputs changed. Calculate again before exporting.");
+    });
+    optimizer.addEventListener("change",()=>{
+      clearStock();showStatus("Inputs changed. Calculate again before exporting.");
+    });
+    get("run").addEventListener("click",()=>{
+      clearStock();
+      try{
+        const unit=get("unit").value,currency=get("currency").value;
+        const parsed=parseLinearStockInput({unit,cuts:get("cuts").value,offers:get("offers").value,
+          trim:get("trim").value,kerf:get("kerf").value});
+        const r=optimizeLinearStock(parsed);
+        stockResult={r,unit,currency};
+        for(const [label,value] of [
+          ["Quoted purchase cost",quote(r.purchaseCost,currency)],["Purchased sticks",String(r.bars.length)],
+          ["Required pieces",String(r.pieceCount)],["Material utilization",r.utilization.toFixed(1)+"%"],
+          ["Purchased length",length(r.totalLength,unit)],["Retained parts",length(r.retained,unit)],
+          ["Reserved trims and kerfs",length(r.trims+r.kerfs,unit)],["Unallocated tails",length(r.unallocated,unit)]
+        ]){
+          const metric=document.createElement("article");metric.className="metric";
+          const title=document.createElement("span"),val=document.createElement("strong");
+          title.textContent=label;val.textContent=value;metric.append(title,val);get("metrics").append(metric);
+        }
+        for(const c of r.candidates){
+          const li=document.createElement("li");
+          li.textContent=c.name+" · "+c.stockCount+" sticks · "+quote(c.cost,currency)+" · unallocated "+length(c.tail,unit);
+          get("candidates").append(li);
+        }
+        const head=document.createElement("tr");
+        const columns=[["Stock", "stockId"],["Offer","offer"],["Piece","item"],["Stock length","stockLength"],
+          ["Cut length","cutLength"],["Start","start"],["End","end"],["Kerf reserve","kerfAfter"],
+          ["Tail after last piece","unallocatedTail"],["Quoted price (once per stick)","stockPrice"]];
+        for(const [label] of columns)cell(head,label,"th").scope="col";
+        get("table").tHead.append(head);
+        const fragment=document.createDocumentFragment();
+        for(const item of r.rows){
+          const row=document.createElement("tr");
+          for(const [,key] of columns){
+            const value=item[key];
+            cell(row,value===null?"—":typeof value!=="number"?value:key==="stockPrice"?quote(value,currency):length(value,unit));
+          }
+          fragment.append(row);
+        }
+        get("table").tBodies[0].append(fragment);
+        get("results").hidden=false;get("export").disabled=false;
+        showStatus(r.certified?"Modeled minimum purchase cost proved for these quoted offers and loss assumptions.":"Feasible bounded estimate; global minimum cost is not proved ("+r.proofStatus+").");
+      }catch(e){clearStock();showStatus("Cannot calculate: "+e.message)}
+    });
+    get("export").addEventListener("click",()=>{
+      if(!stockResult)return;
+      const {r,unit,currency}=stockResult;
+      save("woodlayout-linear-stock-plan.csv",buildScheduleCsv(r.rows,unit,
+        "Independent one-profile estimate; currency "+currency+"; two end trims and one kerf reserved per piece; "+
+        (r.certified?"modeled cost proved":"global minimum not proved")+
+        "; verify stock and workholding; not a saw sequence."),"text/csv;charset=utf-8");
+    });
+  }
   applySharedMeasurements();
+  offerTransfer();
+  if(window.location.hash.startsWith("#transfer=")&&transferPending&&!transferPending.hidden)
+    transferPending.scrollIntoView({block:"center",behavior:"instant"});
   for(const control of document.querySelectorAll("[data-calculator-startup-control]")){
     control.disabled=false;
   }
@@ -2973,6 +3473,7 @@ async function initializeCalculator(){
   // navigation. It does not rerun the module, so restore explicitly here too.
   window.addEventListener("hashchange",()=>{
     if(window.location.hash.startsWith("#measure="))applySharedMeasurements();
+    offerTransfer();
   });
   try{const recent=JSON.parse(localStorage.getItem("woodwork-recent")||"[]");localStorage.setItem("woodwork-recent",JSON.stringify([slug,...recent.filter(x=>x!==slug)].slice(0,6)))}catch{}
 }

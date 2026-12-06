@@ -2991,3 +2991,181 @@ export function compute(slug,a){
   }
 }
 export function safeCompute(slug,inputs){try{return {ok:true,data:compute(slug,inputs)}}catch(err){return {ok:false,error:err instanceof Error?err.message:"Calculation failed"}}}
+
+// Separate optional geometric studies. These never silently replace the
+// primary calculator or its material schedule, measurements, share or print.
+export function workshopVariant(slug,a,o={}){
+  const base=compute(slug,a),valid=(x,label,zero=false)=>{
+    need(Number.isFinite(x)&&x<1e7&&(zero?x>=0:x>=1e-7),label+" must be a measurable "+(zero?"nonnegative":"positive")+" number.");
+    return x;
+  };
+  const count=(n,min,max,label)=>{need(Number.isInteger(n)&&n>=min&&n<=max,label+" is outside the supported integer range.");return n};
+  const m=metric;
+  if(slug==="stud-calculator"){
+    const peak=valid(o.peakStation,"Peak station"),height=valid(o.peakHeight,"Peak gross height"),right=valid(o.rightHeight,"Right gross height");
+    need(peak<a.length&&height>=Math.max(a.start,right),"Peak must lie between the end centers and at or above both end heights.");
+    const leftSlope=(height-a.start)/peak,rightSlope=(right-height)/(a.length-peak);
+    const at=x=>(x<=peak?a.start+x*leftSlope:height+(x-peak)*rightSlope)-a.plates;
+    const rows=base.rows.map(r=>{
+      const x=r.position,l=r.faceLeft,h=r.faceRight,atPeak=l<peak&&h>peak;
+      const vals=[at(l),at(x),at(h),...(atPeak?[at(peak)]:[])];
+      need(vals.every(v=>v>=1e-7),"A stud face has no positive cut reference.");
+      return {item:r.item,position:x,centerCut:q(at(x)),leftEdgeCut:q(at(l)),rightEdgeCut:q(at(h)),peakCrossing:atPeak?"Review two-slope intersection":"No"};
+    });
+    return {metrics:[m("Stud centers",rows.length,"N"),m("Peak gross height",height),m("Peak net height",height-a.plates),m("Left slope angle",deg(Math.atan(leftSlope)),"A"),m("Right slope angle",deg(Math.atan(rightSlope)),"A")],rows,note:"Asymmetric two-slope gable reference, using the primary first/last stud-center datum and plate deduction. A face crossing the ridge requires separate physical review; no structural approval."};
+  }
+  if(slug==="deck-board-calculator"){
+    const n=base.rows.length,min=valid(o.minimumEdge,"Minimum preferred edge width",true);
+    const edge=n===1?a.width:(a.width-(n-2)*a.board-(n-1)*a.gap)/2;
+    need(edge>=1e-7&&edge<=a.board+1e-8,"Balanced edge widths do not fit the measured board.");
+    const rows=[];let x=0;
+    for(let i=0;i<n;i++){
+      const width=n===1||i===0||i===n-1?edge:a.board;
+      const left=q(x),right=q(x+width);
+      need(right>left,"Edge board is below cut-coordinate resolution.");
+      rows.push({item:"Row "+(i+1),left,right,ripWidth:q(width),length:q(a.length),gapAfter:i===n-1?null:q(a.gap)});
+      x+=width+(i===n-1?0:a.gap);
+    }
+    need(Math.abs(x-a.width)<=Math.max(1e-7,a.width*1e-10),"Balanced coverage did not close.");
+    return {metrics:[m("Board rows",n,"N"),m("Equal edge board widths",edge),m("Installed face width",a.width-(n-1)*a.gap),m("Total coverage",x)],rows,note:(edge+1e-8<min?"Below entered preferred minimum edge width. ":"")+"Both edge rows share the rip; fixed gaps and row count are preserved. No extra stock reuse, fastening or joist-supported seam claim."};
+  }
+  if(slug==="baluster-spacing-calculator"){
+    const n=count(o.count,1,500,"Baluster count"),l=valid(o.leftGap,"Left clear gap",true),r=valid(o.rightGap,"Right clear gap",true);
+    const free=a.length-n*a.width-l-r;
+    need(free>=-1e-8,"Entered faces and end gaps exceed the clear opening.");
+    need(n!==1||Math.abs(free)<=1e-8,"One baluster must close exactly with the two entered end gaps.");
+    const gap=n>1?Math.max(0,free)/(n-1):0;
+    need(Math.max(l,r,gap)<=a.gap+1e-8,"At least one gap exceeds your entered maximum.");
+    const rows=Array.from({length:n},(_,i)=>{
+      const x=l+i*(a.width+gap);
+      return {item:"Baluster "+(i+1),faceLeft:q(x),faceRight:q(x+a.width),center:q(x+a.width/2),clearGapToNext:i===n-1?null:q(gap)};
+    });
+    need(rows.every(row=>row.faceRight>row.faceLeft),"Baluster faces collapse at coordinate precision.");
+    need(Math.abs(rows.at(-1).faceRight+r-a.length)<=Math.max(1e-7,a.length*1e-10),"Fixed-count layout did not close.");
+    return {metrics:[m("Balusters",n,"N"),m("Interior clear gap",gap),m("Left clear gap",l),m("Right clear gap",r),m("Center pitch",a.width+gap)],rows,note:"Fixed-count layout with independently entered end clearances; the maximum is user supplied, not a statement of applicable code or child safety."};
+  }
+  if(slug==="kerf-bending-calculator"){
+    const chord=valid(o.chord,"Chord"),rise=valid(o.sagitta,"Sagitta");
+    need(rise<=chord/2,"Use a minor arc or semicircle (sagitta no more than half the chord).");
+    const radius=chord*chord/(8*rise)+rise/2,angle=deg(4*Math.atan(2*rise/chord));
+    const revised=compute(slug,{...a,radius,angle});
+    return {metrics:[m("Derived reference radius",radius),m("Derived included angle",angle,"A"),...revised.metrics],rows:revised.rows,note:"Chord and sagitta must refer to the SAME circular reference arc. Radius is a geometric input to the existing trial kerf model, not a prediction of wood springback, inside/outside radius or safe cutting."};
+  }
+  if(slug==="wainscoting-calculator"){
+    const l=valid(o.leftMargin,"Left margin",true),r=valid(o.rightMargin,"Right margin",true),trim=valid(o.trimWidth,"Trim face width",true);
+    const width=(a.wall-l-r-(a.panels-1)*a.gap)/a.panels,inside=width-2*trim,insideHeight=a.height-2*trim;
+    need(width>=1e-7&&inside>=1e-7&&insideHeight>=1e-7,"Margins, gaps or trim leave no positive inner panel face.");
+    const rows=Array.from({length:a.panels},(_,i)=>{
+      const x=l+i*(width+a.gap);
+      return {item:"Panel "+(i+1),left:q(x),right:q(x+width),width:q(width),height:q(a.height),innerWidth:q(inside),innerHeight:q(insideHeight)};
+    });
+    need(Math.abs(rows.at(-1).right+r-a.wall)<=Math.max(1e-7,a.wall*1e-10),"Panel layout did not close.");
+    return {metrics:[m("Panel count",a.panels,"N"),m("Outer panel width",width),m("Inner clear width",inside),m("Inner clear height",insideHeight),m("Trim face width",trim)],rows,note:"Asymmetric end margins and equal trim face width on all four sides. Does not model door/window interruptions, joinery or overlap."};
+  }
+  if(slug==="hole-spacing-calculator"){
+    const radius=valid(o.radius,"Array radius"),angle=o.startAngle,n=count(a.holes,2,500,"Hole count"),dia=a.diameter;
+    need(Number.isFinite(angle)&&Math.abs(angle)<=360,"Start angle must be within ±360 degrees.");
+    need(2*radius*Math.sin(PI/n)>=dia-1e-8,"Adjacent circular-array holes overlap.");
+    const rows=Array.from({length:n},(_,i)=>{
+      const degValue=angle+i*360/n,t=rad(degValue),x=a.length/2+radius*Math.cos(t),y=a.boardWidth/2+radius*Math.sin(t);
+      need(x-dia/2>=-1e-8&&x+dia/2<=a.length+1e-8&&y-dia/2>=-1e-8&&y+dia/2<=a.boardWidth+1e-8,"A drilled circle extends beyond the measured board face.");
+      return {item:"Hole "+(i+1),centerX:q(x),centerY:q(y),angleDeg:q(degValue),diameter:q(dia)};
+    });
+    return {metrics:[m("Hole count",n,"N"),m("Array radius",radius),m("Center chord",2*radius*Math.sin(PI/n)),m("Angular pitch",360/n,"A")],rows,note:"Circular array centered on the measured rectangular face, X from left and Y from bottom. Counterclockwise angle from +X. Primary rectangular drilling layout is unchanged; not a physical drill jig."};
+  }
+  if(slug==="rafter-calculator"){
+    const rise=valid(o.measuredRise,"Measured adjusted-run rise",true),run=a.run-a.ridge/2;
+    const pitch=12*rise/run;
+    const revised=compute(slug,{...a,pitch});
+    return {metrics:[m("Derived pitch per 12",pitch,"P"),m("Measured adjusted-run rise",rise),...revised.metrics],rows:revised.rows,note:"Measure rise across the ridge-adjusted horizontal run, not the full ridge-centerline run. Other primary seat, stock and overhang dimensions are retained. Geometric reference only."};
+  }
+  if(slug==="crown-molding-calculator"){
+    const delta=valid(o.cornerTolerance,"Corner measurement variation",true);
+    need(a.corner-delta>0&&a.corner+delta<180,"All sampled included corner angles must remain strictly between 0 and 180 degrees.");
+    const samples=delta===0?[a.corner]:[-1,-.5,0,.5,1].map(f=>a.corner+delta*f);
+    const rows=samples.map(corner=>{
+      const r=compute(slug,{...a,corner}).rows[0];
+      return {item:"Corner "+q(corner)+"°",wallCornerAngle:q(corner),springAngle:r.springAngle,miterMagnitudeAngle:r.miterMagnitudeAngle,bevelMagnitudeAngle:r.bevelMagnitudeAngle};
+    });
+    return {metrics:[m("Sampled corners",rows.length,"N"),m("Miter magnitude range",rows[0].miterMagnitudeAngle-rows.at(-1).miterMagnitudeAngle,"A"),m("Bevel magnitude range",rows[0].bevelMagnitudeAngle-rows.at(-1).bevelMagnitudeAngle,"A")],rows,note:"Sensitivity to the measured included wall angle; same spring convention as the primary worksheet. Values are magnitudes, not saw-side directions. Verify the actual profile on scrap."};
+  }
+  if(slug==="soffit-calculator"){
+    const target=valid(o.targetDrop,"Target finished drop",true),slope=a.pitch/12;
+    need(slope>0,"A level roof does not uniquely determine projection from a finished drop.");
+    const fixed=a.depth*Math.hypot(1,slope)+a.lining+a.fasciaOffset;
+    const projection=(target-fixed)/slope;
+    valid(projection,"Derived horizontal projection");
+    const revised=compute(slug,{...a,projection});
+    need(Math.abs(revised.soffitDatum-target)<=Math.max(1e-7,target*1e-10),"Inverse soffit check failed.");
+    return {metrics:[m("Target finished drop",target),m("Required horizontal projection",projection),...revised.metrics],rows:revised.rows,note:"Inverse of the primary top-face-at-wall datum model; existing normal rafter depth, lining and signed fascia offset are retained. Not a structural eave specification."};
+  }
+  if(slug==="stair-calculator"){
+    const min=valid(o.minRiser,"Minimum preferred riser",true),max=valid(o.maxFlightRun,"Maximum flight run");
+    need(min<=a.desired,"Minimum preferred rise cannot exceed the primary maximum rise.");
+    const rows=[];
+    for(let n=2;n<=200;n++){
+      const h=a.rise/n,run=(n-1)*a.tread;
+      if(h<1e-7||h+1e-8<min||h>a.desired+1e-8||run>max+1e-8)continue;
+      if(a.stairMode===1&&a.availableRun>0&&run>a.availableRun+1e-8)continue;
+      rows.push({item:"Option "+n,risers:n,treads:n-1,riserHeight:q(h),treadRun:q(a.tread),flightRun:q(run),footprint:q(run+a.landing),remainingFlightRun:q(max-run),inclineAngle:q(deg(Math.atan(h/a.tread)))});
+    }
+    need(rows.length>0,"No straight-flight count meets the entered preferences and available flight run.");
+    return {metrics:[m("Feasible geometric options",rows.length,"N"),m("Smallest riser count",rows[0].risers,"N"),m("Largest riser count",rows.at(-1).risers,"N")],rows,note:"Fixed primary tread run and total finished rise. Flight limit excludes the upper landing; footprint includes it. These user-supplied dimensional preferences are not building-code, headroom, landing or safety verification."};
+  }
+  if(slug==="deck-material-calculator"){
+    const get=(d,label)=>d.metrics.find(m=>m.label===label)?.value??null;
+    const rows=[0,1].map(turn=>{
+      try{
+        const d=turn?compute(slug,{...a,width:a.length,length:a.width}):base;
+        return {item:turn?"Rotated 90°":"Primary direction",acrossBoardWidth:turn?a.length:a.width,alongBoardLength:turn?a.width:a.length,
+          deckRowCount:get(d,"Deck rows"),joistReferenceCount:get(d,"Joist reference lines"),boardStockCount:get(d,"Stock boards with allowance"),
+          fastenerCount:get(d,"Fasteners requested"),finalRipWidth:get(d,"Last rip width"),status:"Modeled layout"};
+      }catch(e){return {item:"Rotated 90°",acrossBoardWidth:a.length,alongBoardLength:a.width,deckRowCount:null,joistReferenceCount:null,boardStockCount:null,fastenerCount:null,finalRipWidth:null,status:e.message}}
+    });
+    return {metrics:[m("Feasible modeled directions",rows.filter(r=>r.status==="Modeled layout").length,"N")],rows,note:"Comparison assumes an independently redesigned perpendicular joist grid for each board direction. Existing stock dimensions, seam model and allowance are retained; no claim that the existing supporting frame can be rotated or that either option is structurally permitted."};
+  }
+  if(slug==="segmented-bowl-calculator"){
+    const outer=valid(o.outerFlat,"Outer across-flats diameter"),inner=valid(o.innerFlat,"Inner across-flats diameter");
+    need(outer>inner,"Outer across-flats diameter must exceed inner across-flats diameter.");
+    const factor=Math.cos(PI/a.segments),outerStep=o.outerFlatStep,innerStep=o.innerFlatStep;
+    need(Number.isFinite(outerStep)&&Number.isFinite(innerStep)&&Math.abs(outerStep)<1e7&&Math.abs(innerStep)<1e7,"Enter finite signed across-flats diameter increments.");
+    const revised=compute(slug,{...a,outer:outer/factor,inner:inner/factor,outerStep:outerStep/factor,innerStep:innerStep/factor});
+    return {metrics:[m("First ring outer vertex diameter",outer/factor),m("First ring inner vertex diameter",inner/factor),...revised.metrics],rows:revised.rows,note:"Across-flats diameters refer to twice the polygon apothem (not finished lathe diameter). The entered signed diameter increments use the same across-flats basis. All rings and segment cuts reuse the primary polygon engine."};
+  }
+  if(slug==="hip-rafter-calculator"){
+    const adjacent=valid(o.adjacentPitch,"Adjacent face pitch per 12",true),tolerance=valid(o.riseTolerance,"Rise agreement tolerance",true);
+    const riseX=a.runX*adjacent/12,riseY=a.runY*a.pitch/12,difference=riseX-riseY;
+    const rows=[{item:"Primary face",faceRun:a.runY,facePitchPer12:a.pitch,computedRise:q(riseY)},{item:"Adjacent face",faceRun:a.runX,facePitchPer12:adjacent,computedRise:q(riseX)}];
+    return {metrics:[m("Signed rise difference",difference),m("Absolute rise disagreement",Math.abs(difference)),m("Entered tolerance",tolerance)],rows,note:(Math.abs(difference)<=tolerance?"Within entered geometric tolerance. ":"Rise datums disagree: do not treat them as one ridge point. ")+"Both face runs must reach the same measured ridge point from equal-height eaves. This checks agreement, not hip joinery, loads or cutting approval."};
+  }
+  if(slug==="shelf-spacing-calculator"){
+    const pitch=valid(o.gridPitch,"Vertical hole-center pitch"),first=valid(o.firstCenter,"First center from inside bottom"),top=valid(o.topCenterClearance,"Last-center top reserve",true),dia=valid(o.gridDiameter,"Measured hole diameter");
+    const rad=dia/2,front=a.frontPinInset,back=a.caseDepth-a.backPinInset;
+    need(front>=rad&&a.backPinInset>=rad&&back-front>=dia,"Measured front/back insets do not contain separate drill circles.");
+    need(pitch>=dia&&first>=rad&&top>=rad,"Center pitch or end reserves do not contain the entered hole diameter.");
+    const countPerLine=Math.floor((a.height-top-first)/pitch+1e-10)+1;
+    need(countPerLine>=1&&countPerLine<=200,"Adjustable grid must have 1–200 vertical stations per line.");
+    const rows=[];
+    for(let i=0;i<countPerLine;i++){
+      const y=first+i*pitch;
+      need(y+rad<=a.height+1e-8,"A hole circle extends beyond the panel.");
+      for(const panel of ["Left","Right"])for(const [position,x] of [["Front",front],["Back",back]])
+        rows.push({item:panel+" "+position+" "+(i+1),panel,position,centerX:q(x),centerY:q(y),holeDiameter:q(dia)});
+    }
+    return {metrics:[m("Vertical stations per line",countPerLine,"N"),m("Total holes on both panels",rows.length,"N"),m("First hole center",first),m("Last hole center",first+(countPerLine-1)*pitch)],rows,note:"Adjustable vertical hole grid, independent of the primary fixed-shelf support marks. Each side panel uses its inside front and bottom datum. Verify hardware, hole diameter, depth, shelf support and actual material before drilling."};
+  }
+  if(slug==="hip-roof-calculator"||slug==="roof-sheathing-calculator"){
+    const get=(d,label)=>d.metrics.find(m=>m.label===label)?.value??null;
+    const rows=[0,1].map(orientation=>{
+      try{
+        const d=orientation===a.orientation?base:compute(slug,{...a,orientation});
+        return {item:orientation===0?"Long sheet edge along eave":"Short sheet edge along eave",
+          sheetPositionCount:get(d,"Sheet positions (no offcut reuse)"),edgeCutCount:get(d,"Edge-cut sheets"),
+          reuseStockCount:get(d,"Bounded reusable-box stock sheets"),orderSheetCount:get(d,"Order sheets after reuse and allowance")??get(d,"Order sheets with allowance"),
+          unallocatedAreaFt2:get(d,"Unreused stock area")??get(d,"Unreused offcut area"),status:"Modeled layout"};
+      }catch(e){return {item:orientation===0?"Long sheet edge along eave":"Short sheet edge along eave",sheetPositionCount:null,edgeCutCount:null,reuseStockCount:null,orderSheetCount:null,unallocatedAreaFt2:null,status:e.message}}
+    });
+    return {metrics:[m("Feasible modeled orientations",rows.filter(r=>r.status==="Modeled layout").length,"N")],rows,note:"Uses the existing developed-plane layout for both sheet orientations; reuse, kerf and allowance settings are retained where the primary calculator supports them. Sheet strength axis, joint support, fasteners and permitted panel orientation must be checked independently."};
+  }
+  throw Error("No supported alternative layout for this tool.");
+}

@@ -27,3 +27,11 @@
 - **PASS (public preview HTML):** `/stud-calculator/` and `/roof-sheathing-calculator/` expose both print ruler elements and remain noindex.
 - Real printed 100 mm / 1 in ruler measurement: **NOT RUN**.
 - One-to-one cutting template certification: **NOT SUPPORTED**.
+
+## 2026-12-06 software enhancement (new CI evidence pending)
+The optional on-screen **Check measured paper scale** disclosure compares actual
+user-entered paper measurements against the two existing horizontal ruler bounds
+and rejects missing, invalid or out-of-tolerance entries. It does not store the
+measurements, change the print scale, certify a printer or validate vertical
+scale. Its controls are excluded from printed worksheets. The real paper test
+and 1:1 cutting template certification remain NOT RUN / NOT SUPPORTED.

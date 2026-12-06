@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 from pathlib import Path
+from scripts.reference_art import ART, svg as reference_svg
 
 ROOT = Path(__file__).resolve().parent
 DEST = ROOT / "dist"
@@ -204,7 +205,7 @@ def page(title, description, body, path="/", type_="website"):
                '<meta name="twitter:image:alt" content="WoodLayout woodworking geometry calculators illustration">' if eligible else "") + schema +
             f'</head><body data-tool="{esc(path.strip("/")) if type_ == "tool" else ""}">'
             f'<a href="#main" class="skip">Skip to main content</a><header class="topbar"><div class="topbar-inner">{nav}<nav aria-label="Primary navigation">{navlinks}</nav>{mobile_menu}<a class="nav-cta" href="/#tools">Explore calculators <span aria-hidden="true">↗</span></a></div></header>'
-            f'<main id="main">{body}</main>{footer}{script}{ad}</body></html>')
+            f'<div class="wrap site-preferences"><label for="site-theme">Appearance</label><select id="site-theme" aria-label="Site appearance"><option value="light">Light</option><option value="dark">Dark</option><option value="system">System</option></select></div><main id="main">{body}</main>{footer}<script type="module" src="/assets/theme.mjs"></script>{script}{ad}</body></html>')
 
 def write(url, content):
     target = DEST / url.strip("/") / "index.html" if url != "/" else DEST / "index.html"
@@ -344,6 +345,13 @@ def home():
              '<p>Try a shorter measurement task, or return to the full 31-tool directory.</p></div>'
              '<button id="tool-search-clear" type="button">Clear search</button></div>'
              '</section>')
+    body+=('<section class="wrap project-workflows" aria-labelledby="project-workflow-title"><span class="eyebrow">PLAN A COMPLETE MEASUREMENT TASK</span><h2 id="project-workflow-title">From the first measurement to your material list</h2><p>Each calculator has its own measured datum. Save named project snapshots and explicitly review transferred dimensions. Do not add overlapping material estimates together.</p><div class="project-workflow-grid">'+
+      ''.join('<article><h3>'+esc(title)+'</h3><p>'+esc(note)+'</p><ol>'+''.join('<li><a href="/'+esc(slug)+'/">'+esc(label)+'</a></li>' for slug,label in steps)+'</ol></article>' for title,note,steps in [
+       ("Build a deck","Review board coverage, framing quantities and separate railing dimensions.",[("deck-board-calculator","Board rows and final rip"),("deck-material-calculator","Deck material estimate"),("baluster-spacing-calculator","Baluster clear spacing"),("lumber-price-calculator","Compare stock quotations")]),
+       ("Frame a wall","Choose level or rake geometry and measure every opening independently.",[("wall-stud-calculator","Level stud stations"),("stud-calculator","Sloping wall studs"),("framing-calculator","Doors and windows"),("square-layout-calculator","Diagonal review")]),
+       ("Plan a roof and stair","Keep horizontal roof runs and finished floor rise separate.",[("roof-pitch-calculator","Pitch conversion"),("rafter-calculator","Rafter reference"),("stair-calculator","Rise and tread run"),("stair-stringer-calculator","Stringer geometry")]),
+       ("Lay out a cabinet interior","Use inside cabinet dimensions and measured hardware before drilling.",[("shelf-spacing-calculator","Shelf positions"),("hole-spacing-calculator","Drilling centers"),("equal-spacing-calculator","Repeated marks"),("lumber-price-calculator","Lumber quote")])
+      ])+'</div></section>')
     body+= ('<section class="wrap trust-strip"><div><span class="eyebrow">REPRODUCIBLE BY DESIGN</span><h2>Measure, inspect, take it to the bench.</h2></div>'
             '<div><b>01 / Input</b><p>US customary inches and feet, with millimeters, centimeters and meters one click away.</p></div>'
             '<div><b>02 / Check</b><p>Visible formulas, explicit assumptions, precise dimensions.</p></div>'
@@ -374,6 +382,25 @@ def home():
              'Review the <a href="https://github.com/garrison2025/Woodworking_Calculator" rel="noopener noreferrer">source code and automated tests</a>; physical workshop validation remains separate.</p>'
              '</section>')
     return page("Free Woodworking Calculators & Layout Tools","Explore 31 free woodworking calculators for studs, decking, rafters, stairs, shelves and lumber layouts. Check measured diagrams; export CSV and PDF.",body)
+
+WORKSHOP_VARIANTS = json.loads("{\"stud-calculator\":{\"title\":\"Asymmetric gable stud reference\",\"note\":\"Uses primary end-center span, left gross height, spacing, stud face and plate deduction. Enter the peak station from the left end center.\",\"fields\":[[\"peakStation\",\"Peak station\",\"72\",\"L\"],[\"peakHeight\",\"Peak gross height\",\"132\",\"L\"],[\"rightHeight\",\"Right gross height\",\"96\",\"L\"]]},\"deck-board-calculator\":{\"title\":\"Balanced edge board layout\",\"note\":\"Retains the calculated row count and fixed gaps, with equal first and last rip widths.\",\"fields\":[[\"minimumEdge\",\"Preferred minimum edge width\",\"2\",\"L\"]]},\"baluster-spacing-calculator\":{\"title\":\"Fixed baluster count with independent end gaps\",\"note\":\"Uses the primary measured clear opening, face width and maximum gap. Enter your preferred count and two end clearances.\",\"fields\":[[\"count\",\"Baluster count\",\"18\",\"N\"],[\"leftGap\",\"Left clear gap\",\"3\",\"L\"],[\"rightGap\",\"Right clear gap\",\"3\",\"L\"]]},\"kerf-bending-calculator\":{\"title\":\"Chord and sagitta arc reference\",\"note\":\"Calculate a minor circular arc or semicircle from two measured dimensions, then evaluate the same trial kerf model.\",\"fields\":[[\"chord\",\"Chord length\",\"6\",\"L\"],[\"sagitta\",\"Sagitta (arc height)\",\"1\",\"L\"]]},\"wainscoting-calculator\":{\"title\":\"Asymmetric panel margins and trim\",\"note\":\"Retains the primary wall width, panel count, height and gaps. Independently enter the left and right margins and four-side trim face width.\",\"fields\":[[\"leftMargin\",\"Left margin\",\"3\",\"L\"],[\"rightMargin\",\"Right margin\",\"3\",\"L\"],[\"trimWidth\",\"Trim face width\",\"1\",\"L\"]]},\"hole-spacing-calculator\":{\"title\":\"Circular drilling array\",\"note\":\"Centered on the primary measured board face. Uses the entered hole count and diameter. Angles are counterclockwise from +X.\",\"fields\":[[\"radius\",\"Array radius\",\"0.5\",\"L\"],[\"startAngle\",\"Start angle (degrees)\",\"0\",\"A\"]]},\"rafter-calculator\":{\"title\":\"Measured-rise rafter reference\",\"note\":\"Derive pitch using the actual rise across the ridge-adjusted run. Keep measured seat, overhang and stock dimensions.\",\"fields\":[[\"measuredRise\",\"Measured rise across adjusted run\",\"60\",\"L\"]]},\"crown-molding-calculator\":{\"title\":\"Corner-angle sensitivity chart\",\"note\":\"Compare compound angle magnitudes when the measured corner varies around its nominal value.\",\"fields\":[[\"cornerTolerance\",\"Corner angle variation ± degrees\",\"2\",\"A\"]]},\"soffit-calculator\":{\"title\":\"Required eave projection for a target drop\",\"note\":\"Reverse the primary datum model to find the projection for an independently measured finished drop.\",\"fields\":[[\"targetDrop\",\"Target finished soffit drop\",\"18\",\"L\"]]},\"stair-calculator\":{\"title\":\"Straight-flight riser count comparison\",\"note\":\"Find counts within your entered rise preferences and maximum measured flight run, excluding the landing.\",\"fields\":[[\"minRiser\",\"Minimum preferred riser height\",\"6\",\"L\"],[\"maxFlightRun\",\"Maximum available flight run\",\"180\",\"L\"]]},\"deck-material-calculator\":{\"title\":\"Compare both decking directions\",\"note\":\"Recompute a perpendicular support-grid estimate for each direction, retaining the entered stock and seam assumptions. No structural approval.\",\"fields\":[]},\"segmented-bowl-calculator\":{\"title\":\"Polygon across-flats diameter conversion\",\"note\":\"Recalculate ring segments from across-flats dimensions instead of vertex diameters; signed increments use the same datum.\",\"fields\":[[\"outerFlat\",\"Outer across-flats diameter\",\"12\",\"L\"],[\"innerFlat\",\"Inner across-flats diameter\",\"8\",\"L\"],[\"outerFlatStep\",\"Outer diameter increment per ring\",\"0\",\"L\"],[\"innerFlatStep\",\"Inner diameter increment per ring\",\"0\",\"L\"]]},\"hip-rafter-calculator\":{\"title\":\"Adjacent roof-face rise agreement\",\"note\":\"Compare the primary roof-face rise against an independently measured adjacent pitch, assuming a shared ridge point and equal-height eaves.\",\"fields\":[[\"adjacentPitch\",\"Adjacent rise per 12 run\",\"6\",\"N\"],[\"riseTolerance\",\"Entered rise agreement tolerance\",\"0.125\",\"L\"]]},\"shelf-spacing-calculator\":{\"title\":\"Adjustable shelf-pin vertical grid\",\"note\":\"Enter measured hardware diameter and vertical pitch. Example pitch is 32 mm, not a hardware compatibility claim. Retains measured side-panel depth and front/back insets.\",\"fields\":[[\"gridPitch\",\"Vertical center pitch\",\"1.259842519685\",\"L\"],[\"firstCenter\",\"First center above bottom\",\"1.259842519685\",\"L\"],[\"topCenterClearance\",\"Top center reserve\",\"1.259842519685\",\"L\"],[\"gridDiameter\",\"Measured hole diameter\",\"0.196850393701\",\"L\"]]},\"hip-roof-calculator\":{\"title\":\"Compare two roof sheet orientations\",\"note\":\"Compare developed-plane stock use and optional reuse results for the two entered sheet directions.\",\"fields\":[]},\"roof-sheathing-calculator\":{\"title\":\"Compare roof sheathing directions\",\"note\":\"Compare sheet quantities, edge cuts and allowances with the sheet long or short edge along the eave.\",\"fields\":[]}}")
+def variant_panel(slug):
+    v=WORKSHOP_VARIANTS.get(slug)
+    if not v:return ""
+    fields=''.join(f'<div><label for="variant-{esc(key)}">{esc(label)}</label><input id="variant-{esc(key)}" data-variant-key="{esc(key)}" data-variant-kind="{esc(kind)}" type="text" inputmode="decimal" value="{esc(default)}" maxlength="64" autocomplete="off"></div>' for key,label,default,kind in v["fields"])
+    return ('<section class="wrap workshop-variant" id="workshop-variant" aria-labelledby="variant-title"><div class="stock-optimizer">'
+            f'<span class="eyebrow">ALTERNATIVE GEOMETRY / INDEPENDENT STUDY</span><h2 id="variant-title">{esc(v["title"])}</h2><p>{esc(v["note"])}</p>'
+            '<p>Choose the length unit for this study independently. Changing units converts valid existing lengths. The study never replaces the primary result.</p>'
+            '<div class="stock-optimizer-inputs"><div><label for="variant-unit">Study length unit</label><select id="variant-unit"><option value="in">Inches (in)</option><option value="ft">Feet (ft)</option><option value="mm">Millimeters (mm)</option><option value="cm">Centimeters (cm)</option><option value="m">Meters (m)</option></select></div>'
+            f'{fields}</div><div class="stock-optimizer-actions"><button class="btn primary" id="variant-run" type="button">Calculate alternative</button><button class="btn secondary" id="variant-export" type="button" disabled>Export alternative CSV</button><button class="btn secondary" id="variant-export-metrics" type="button" disabled>Export study metrics CSV</button></div>'
+            '<p id="variant-status" role="status" aria-live="polite">Enter measured dimensions and calculate.</p><div id="variant-results" hidden><div id="variant-metrics" class="optimizer-metrics"></div><p id="variant-row-count"></p><div class="table-scroll" tabindex="0" role="region" aria-label="Scroll alternative coordinates"><table id="variant-table"><thead></thead><tbody></tbody></table></div></div></div></section>')
+
+def reference_figure(slug):
+    if slug not in ART:
+        return ""
+    caption=ART[slug][0]
+    return (f'<figure class="reference-figure"><img src="/assets/reference/{esc(slug)}.svg" width="580" height="300" loading="lazy" decoding="async" alt="{esc(caption)}">'
+            f'<figcaption>{esc(caption)}. Original WoodLayout illustration; not to scale. Use actual measured values.</figcaption></figure>')
 
 def tool_page(t):
     intent = INTENTS[t["slug"]]
@@ -599,6 +626,7 @@ def tool_page(t):
            '<button id="calculator-retry" class="btn secondary" type="button" hidden>Retry loading calculator</button>'
            '<noscript><p>Enable JavaScript and reload to use the calculator.</p></noscript></div>'
            +currency_picker+
+           '<div class="workbench-mode"><label for="workbench-mode">Input detail</label><select id="workbench-mode"><option value="professional">Professional — all fields</option><option value="basic">Basic — fewer optional fields</option></select><small id="workbench-mode-note">Only unchanged optional inputs can be hidden; results and safety notes always remain available.</small></div>'
            f'<form id="calculator-form" novalidate>{fields}{advanced_options}</form>'+scenario_panel+
            '<div class="pane-actions"><button class="btn secondary" id="reset-values" disabled data-calculator-startup-control type="button">Reset dimensions ↺</button>'
             '<button class="btn secondary undo-reset" id="undo-reset" type="button" hidden>↶ Undo last reset</button>'
@@ -619,7 +647,7 @@ def tool_page(t):
            '<button id="diagram-next-row" type="button">Next →</button>'
            '<button id="diagram-find-row" type="button">Show matching schedule row ↗</button>'
            '</div>'
-           '<div class="diagram-tools"><button type="button" class="btn subtle" id="download-svg">↓ Save SVG</button><button type="button" class="btn subtle" id="print-sheet">⎙ Print / PDF</button></div>'
+           '<div class="diagram-tools"><button type="button" class="btn subtle" id="open-drawing-viewer" aria-haspopup="dialog" disabled>⛶ Expand drawing</button><button type="button" class="btn subtle" id="download-svg">↓ Save SVG</button><button type="button" class="btn subtle" id="print-sheet">⎙ Print / PDF</button></div>'
            '<p class="print-advice">Print / PDF includes the complete measurement schedule, including rows on other screen pages, plus two physical calibration rulers. Use 100% / Actual size and check both with a real ruler; the geometry diagram itself is NOT a 1:1 template. Printed schedules may span many sheets.</p>'
            '<section id="print-calibration" class="print-calibration" aria-label="Printed ruler calibration check">'
            '<h3>Physical print scale check</h3>'
@@ -636,6 +664,64 @@ def tool_page(t):
            '<div class="export-stack"><button type="button" id="copy-result" class="btn primary">Copy results <span>↗</span></button>'
            '<button type="button" id="download-csv" class="btn secondary">↓ Download CSV cut list</button></div>'
            '<p class="action-status" id="action-status" role="status" aria-live="polite">Calculations will update instantly.</p></aside></section>')
+    body+=(
+        '<dialog id="drawing-viewer" class="drawing-viewer" aria-labelledby="drawing-viewer-title" aria-describedby="drawing-viewer-help">'
+        '<header class="viewer-heading"><div><span class="viewer-kicker">WOODLAYOUT / DRAWING INSPECTOR</span><h2 id="drawing-viewer-title">Expanded drawing</h2></div><button class="viewer-button" id="viewer-close" type="button" autofocus>Close ×</button></header>'
+        '<div class="viewer-toolbar" role="group" aria-label="Expanded drawing controls">'
+        '<button type="button" class="viewer-button" id="viewer-zoom-out" aria-label="Decrease expanded drawing zoom">−</button>'
+        '<button type="button" class="viewer-button" id="viewer-fit" aria-label="Fit expanded drawing to viewport">Fit / 100%</button>'
+        '<button type="button" class="viewer-button" id="viewer-zoom-in" aria-label="Increase expanded drawing zoom">+</button>'
+        '<button type="button" class="viewer-button" id="viewer-labels" aria-pressed="true">Dimensions</button>'
+        '<button type="button" class="viewer-button" id="viewer-theme" aria-pressed="true">Dark workspace</button></div>'
+        '<p id="drawing-viewer-help">Drag to pan with a mouse, scroll with touch or a trackpad, or focus the drawing and use arrow keys. Zoom changes the preview only.</p>'
+        '<div id="viewer-canvas" class="viewer-canvas" tabindex="0" role="region" aria-label="Scrollable expanded schematic"></div>'
+        '<footer class="viewer-footer"><span id="viewer-zoom-status" role="status" aria-live="polite">100% of fit</span><strong>Scaled schematic · NOT a verified 1:1 template</strong></footer></dialog>')
+    body+=(
+        '<section class="wrap workshop-utilities" aria-label="Project and print utilities"><h2>Project &amp; print utilities</h2><div class="workshop-utilities-grid">'
+           '<details id="local-projects" class="local-projects"><summary>Local project library</summary>'
+           '<p>Explicitly save this tool’s inputs with a named project. Nothing is saved automatically. Do not store confidential measurements on ad-supported pages.</p>'
+           '<label for="project-name">Project name</label><input id="project-name" type="text" maxlength="60" list="project-names" autocomplete="off"><datalist id="project-names"></datalist>'
+           '<div class="local-project-actions"><button id="project-save" type="button" class="btn secondary">Save this tool</button>'
+           '<button id="project-restore" type="button" class="btn secondary">Restore this tool</button>'
+           '<button id="project-remove" type="button" class="btn secondary">Remove this tool snapshot</button>'
+           '<button id="project-export" type="button" class="btn secondary">Export library JSON</button></div>'
+           '<label for="project-import">Replace library from backup JSON (requires confirmation)</label><input id="project-import" type="file" accept=".json,application/json">'
+           '<p id="project-status" role="status" aria-live="polite">Choose or enter a project name.</p><div id="project-tools"></div><button type="button" id="project-report" class="btn secondary">Recalculate project takeoff</button><div id="project-report-results"></div></details>'
+           '<section id="transfer-panel" class="local-projects" hidden aria-label="Related tool measurements"><h3>Continue in a related tool</h3>'
+           '<p>Only explicitly listed equivalent dimensions are shared. Check the receiving tool’s other settings.</p><div id="transfer-targets" class="local-project-actions"></div></section>'
+           '<section id="transfer-pending" class="local-projects" hidden aria-label="Incoming measurements"><h3>Review incoming measurements</h3><p id="transfer-summary" role="status"></p>'
+           '<div class="local-project-actions"><button id="transfer-apply" class="btn secondary" type="button">Apply these dimensions</button><button id="transfer-discard" class="btn secondary" type="button">Discard</button></div></section>'
+           '<details id="paper-scale-review" class="paper-scale-review"><summary>Check measured paper scale</summary>'
+           '<p>Print the worksheet, then enter BOTH measured horizontal ruler lengths from the actual paper. Do not enter nominal values without measuring.</p>'
+           '<label for="paper-mm">Actual 100 mm bar length (mm)</label><input id="paper-mm" type="text" inputmode="decimal" autocomplete="off">'
+           '<label for="paper-inch">Actual 1 in bar length (in)</label><input id="paper-inch" type="text" inputmode="decimal" autocomplete="off">'
+           '<p id="paper-scale-status" role="status" aria-live="polite">PENDING — measure both bars.</p>'
+           '<p>Within tolerance only describes the two lengths you enter, not physical printer verification or vertical scale. The worksheet remains schematic.</p></details>'
++('<section class="marking-template-controls local-projects"><h3>Nominal-scale marking template</h3><p>Independent multi-page HTML reference, not a physically verified template. Measure both axes on each printed page.</p><label for="template-paper">Paper size</label><select id="template-paper"><option value="A4">A4</option><option value="Letter">US Letter</option></select><button type="button" class="btn secondary" id="download-marking-template">Save printable marking template</button></section>' if t["slug"] in ("hole-spacing-calculator","shelf-spacing-calculator","kerf-bending-calculator","rafter-calculator","wainscoting-calculator","baluster-spacing-calculator","fence-picket-calculator","deck-board-calculator") else "") +
+           '</div></section>')
+    body+=variant_panel(t["slug"])
+    if t["slug"] == "lumber-price-calculator":
+        body+=(
+            '<section class="wrap stock-optimizer-section" id="stock-optimizer" aria-labelledby="stock-optimizer-title"><div class="stock-optimizer">'
+            '<span class="eyebrow">ONE PROFILE / MULTIPLE STOCK OFFERS</span><h2 id="stock-optimizer-title">Linear stock cutting &amp; quote optimizer</h2>'
+            '<p>Compare supplier lengths and entered prices for one compatible material profile. Enter independent required cut lengths; this tool does not import the board-foot estimate above or infer safe cutting order. Repeat separately for each profile.</p>'
+            '<div class="stock-optimizer-inputs"><div><label for="optimizer-unit">Unit for every length below</label><select id="optimizer-unit"><option value="in">Inches (in)</option><option value="ft">Feet (ft)</option><option value="mm">Millimeters (mm)</option><option value="cm">Centimeters (cm)</option><option value="m">Meters (m)</option></select></div>'
+            '<div><label for="optimizer-currency">Quote currency label</label><select id="optimizer-currency"><option>USD</option><option>CAD</option><option>GBP</option><option>EUR</option><option>AUD</option><option>NZD</option></select></div>'
+            '<div><label for="optimizer-trim">Per-end stock trim</label><input id="optimizer-trim" type="text" value="1/8" autocomplete="off" maxlength="64"></div>'
+            '<div><label for="optimizer-kerf">Saw kerf per piece</label><input id="optimizer-kerf" type="text" value="1/8" autocomplete="off" maxlength="64"></div>'
+            '<div><label for="optimizer-cuts">Required parts (quantity | cut length)</label><textarea id="optimizer-cuts" rows="5" maxlength="12000" spellcheck="false" aria-describedby="optimizer-format">1 | 70&#10;1 | 50</textarea></div>'
+            '<div><label for="optimizer-offers">Supplier offers (stock length | price per stick)</label><textarea id="optimizer-offers" rows="5" maxlength="12000" spellcheck="false" aria-describedby="optimizer-format">100 | 10&#10;60 | 7</textarea></div></div>'
+            '<p id="optimizer-format">One row per requirement or offer. Maximum 300 pieces and six stock lengths. Prices are supplied by you; currency labels do not convert prices. Changing the length unit reinterprets all entries; re-enter them in that unit. Two trims and one terminal kerf are reserved on every used stick, including the final piece.</p>'
+            '<div class="stock-optimizer-actions"><button type="button" id="optimizer-run" class="btn primary">Calculate cut plan</button>'
+            '<button type="button" id="optimizer-export" class="btn secondary" disabled>Download stock plan CSV</button></div>'
+            '<p id="optimizer-status" role="status" aria-live="polite">Enter your cut list and quoted stock offers.</p>'
+            '<div id="optimizer-results" hidden><div id="optimizer-metrics" class="optimizer-metrics"></div><h3>Compared stock plans</h3><ul id="optimizer-candidates"></ul>'
+            '<h3>Stock-local dimensions</h3><p>All offsets are from each individual purchased stick’s zero end. The following ledger is not an approved saw sequence.</p>'
+            '<div class="table-scroll" tabindex="0" role="region" aria-label="Scroll stock plan"><table id="optimizer-table"><thead></thead><tbody></tbody></table></div></div>'
+            '<p class="optimizer-warning">Verify the actual stock profile, dimensions, defects, blade kerf and workholding independently. No splice, reserve purchase percentage, tax, delivery, structural approval or machine instructions. Exact proof is limited to the modeled price objective and available lengths.</p>'
+            '</div></section>')
+    elif t["slug"] in ("stud-calculator", "framing-calculator", "wall-stud-calculator", "deck-board-calculator", "deck-material-calculator", "shelf-spacing-calculator", "fence-post-calculator", "fence-picket-calculator", "wainscoting-calculator"):
+        body+=('<section class="wrap stock-optimizer-link"><p><strong>Compare your own stock lengths and quoted costs.</strong> <a href="/lumber-price-calculator/#stock-optimizer">Open the independent linear stock optimizer</a> and enter compatible cut lengths manually.</p></section>')
     body+=(
         '<section class="wrap print-input-snapshot" id="print-input-snapshot" aria-labelledby="print-input-title" hidden>'
         '<h2 id="print-input-title">Measurements used for this worksheet</h2>'
@@ -818,7 +904,7 @@ def tool_page(t):
            '<div class="content-block proof" id="calculation-method"><span class="eyebrow">REPRODUCIBLE METHOD</span><h2>Worked example and independent verification</h2>'
            f'<p>{esc(t["desc"])}</p>'+task_note+
            f'<h3>Reproducible example</h3><p>{esc(t["example"])}</p>'
-            +guidance+
+            +reference_figure(t["slug"])+guidance+
             f'<section class="field-verification" aria-label="Independent measurement review"><h3>How to independently verify your result</h3><p>{esc(FIELD_CHECKS[t["slug"]])}</p><p class="field-caution">Use actual measured reference faces and the numeric CSV. This is a review prompt, not a completed field inspection or structural approval.</p></section>'
             '<h3>Assumptions and limits</h3>'
            '<h3 class="print-only-heading">Worksheet assumptions &amp; safety limits</h3>'
@@ -934,12 +1020,19 @@ def build():
     shutil.copyfile(ROOT/"src"/"home.mjs",assets/"home.mjs")
     shutil.copyfile(ROOT/"src"/"measurement-links.mjs",assets/"measurement-links.mjs")
     shutil.copyfile(ROOT/"src"/"length-entry.mjs",assets/"length-entry.mjs")
+    shutil.copyfile(ROOT/"src"/"print-templates.mjs",assets/"print-templates.mjs")
     shutil.copyfile(ROOT/"src"/"measurement-files.mjs",assets/"measurement-files.mjs")
     shutil.copyfile(ROOT/"src"/"calcs.mjs",assets/"calcs.mjs")
     shutil.copyfile(ROOT/"src"/"cut-list.mjs",assets/"cut-list.mjs")
     shutil.copyfile(ROOT/"src"/"framing-stations.mjs",assets/"framing-stations.mjs")
     shutil.copyfile(ROOT/"src"/"framing-review-versions.mjs",assets/"framing-review-versions.mjs")
     shutil.copyfile(ROOT/"src"/"style.css",assets/"style.css")
+    shutil.copyfile(ROOT/"src"/"theme.mjs",assets/"theme.mjs")
+    reference_dir=assets/"reference"
+    reference_dir.mkdir()
+    for slug in ART:
+        assert slug in INTENTS
+        (reference_dir/(slug+".svg")).write_text(reference_svg(slug),encoding="utf-8")
     write("/",home())
     for t in TOOLS: write("/"+t["slug"]+"/",tool_page(t))
     for k,(name,slug) in CATS.items():
@@ -947,7 +1040,7 @@ def build():
     pages={
     "/about/":("About",["WoodLayout is an independent collection of browser-based woodworking geometry calculators. It gives DIY builders reproducible measurements, diagrams and local exports.","These tools are educational dimension aids only; they do not provide structural engineering, safe spans, or building-code certification."]),
     "/contact/":("Contact",["For questions and feedback, email contact@woodlayout.com or report a reproducible issue in our public GitHub repository.","We do not operate a contact web form or user account system."]),
-    "/privacy/":("Privacy",["The first-party calculator code processes values in your browser and does not upload measurements to WoodLayout. WoodLayout does not operate its own analytics backend, calculation API, user accounts, or web form submissions. Cloudflare Web Analytics may be injected by our hosting provider and process visit and performance information.","The website may store a short list of recently visited tools in your browser localStorage. You can remove that item by clearing site storage. Optional copied measurement links encode numeric inputs in the URL fragment (after #), which is not included in HTTP requests, but anyone you share the link with can see these measurements. Optional local JSON backups are downloaded to and read from your own device with no file upload. The web host can still process standard HTTP requests and access logs. Production content pages may load third-party Adsterra Social Bar advertising; the policy below explains the separate advertising service.","If you contact contact@woodlayout.com by email, your email provider and the receiving mailbox provider process your message, sender address and any details you choose to include. The website itself does not receive your email message via its static hosting. Do not email passwords or sensitive personal data."]),
+    "/privacy/":("Privacy",["The first-party calculator code processes values in your browser and does not upload measurements to WoodLayout. WoodLayout does not operate its own analytics backend, calculation API, user accounts, or web form submissions. Cloudflare Web Analytics may be injected by our hosting provider and process visit and performance information.","The website may store a short list of recently visited tools and your selected appearance in your browser localStorage. If you explicitly save a named local project, its calculator inputs, units and quote values are also stored on this device; no inspection or purchasing approvals are saved. You can remove project snapshots in the tool, or clear site storage. Export a JSON backup before clearing storage if needed. Third-party scripts run in the page context; do not store confidential project data on ad-supported pages. Related-tool handoff uses a fragment with only explicitly selected dimensions and requires confirmation before applying. Optional copied measurement links encode numeric inputs in the URL fragment (after #), which is not included in HTTP requests, but anyone you share the link with can see these measurements. Optional local JSON backups are downloaded to and read from your own device with no file upload. The web host can still process standard HTTP requests and access logs. Production content pages may load third-party Adsterra Social Bar advertising; the policy below explains the separate advertising service.","If you contact contact@woodlayout.com by email, your email provider and the receiving mailbox provider process your message, sender address and any details you choose to include. The website itself does not receive your email message via its static hosting. Do not email passwords or sensitive personal data."]),
     "/terms/":("Terms & Safety",["All tools are supplied as free dimensional reference aids without warranties. Verify actual cuts against a physical sample, chosen stock and applicable local codes.","No computed number constitutes structural certification or a guarantee of workmanship. Avoid using a diagram as a full-size printed cutting template unless its physical scale has been verified."])
     }
     for path,(title,paragraphs) in pages.items():write(path,info_page(title,paragraphs,path))
@@ -981,7 +1074,10 @@ def build():
     (DEST/"_headers").write_text(headers, encoding="utf-8")
     if INDEXABLE:
         urls=["/"]+[f"/{t['slug']}/" for t in TOOLS]+sorted(ACTIVE_CATEGORIES)+list(pages)
-        xml='<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<url><loc>'+esc(SITE_URL+url)+'</loc></url>' for url in urls)+'</urlset>'
+        xml='<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">'+''.join(
+            '<url><loc>'+esc(SITE_URL+url)+'</loc>'+
+            ('<image:image><image:loc>'+esc(SITE_URL+"/assets/reference/"+url.strip("/")+".svg")+'</image:loc></image:image>' if url.strip("/") in ART else "")+
+            '</url>' for url in urls)+'</urlset>'
         (DEST/"sitemap.xml").write_text(xml,encoding="utf-8")
         robots = [
             "# Public search and user-requested retrieval crawlers",

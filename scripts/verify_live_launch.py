@@ -203,6 +203,7 @@ def audit(base: str, mode: str, pages_origin: str | None = None,
                "base": origin, "mode": mode, "production_seo_scope": "all_31_tools",
                "checks": 0, "failures": [],
                "http_pages_checked": 0,
+               "alias_redirects_checked": 0,
                "verify_source_parity": verify_source_parity,
                "source_parity_checks": 0,
                "physical_measurement": "NOT RUN",
@@ -352,9 +353,11 @@ def audit(base: str, mode: str, pages_origin: str | None = None,
             "assets/tools.json": "tools.json",
             "assets/app.mjs": "app.mjs",
             "assets/home.mjs": "home.mjs",
+            "assets/theme.mjs": "theme.mjs",
             "assets/calcs.mjs": "calcs.mjs",
             "assets/cut-list.mjs": "cut-list.mjs",
             "assets/length-entry.mjs": "length-entry.mjs",
+            "assets/print-templates.mjs": "print-templates.mjs",
             "assets/measurement-files.mjs": "measurement-files.mjs",
             "assets/measurement-links.mjs": "measurement-links.mjs",
             "assets/framing-stations.mjs": "framing-stations.mjs",
@@ -404,11 +407,15 @@ def audit(base: str, mode: str, pages_origin: str | None = None,
             except ET.ParseError:
                 check(False, "Invalid sitemap XML")
         www_origin = origin.replace("https://", "https://www.", 1)
+        # Check every published route on both alternate hosts, with and
+        # without a harmless fixed query. No redirects are followed.
         for alias in (pages_origin, www_origin):
-            for path in ("/", "/stud-calculator/", "/stud-calculator/?audit=path%20and%20query"):
-                status, _, headers = request(path, alias)
-                check(status in (301, 308) and headers.get("location") == origin + path,
-                      alias + path + ": expected permanent redirect preserving path and query")
+            for route in sorted(index_routes):
+                for path in (route, route + "?audit=path%20and%20query"):
+                    status, _, headers = request(path, alias)
+                    results["alias_redirects_checked"] += 1
+                    check(status in (301, 308) and headers.get("location") == origin + path,
+                          alias + path + ": expected permanent redirect preserving path and query")
     status, body, _ = request("/nonexistent-woodworking-release-audit-404/")
     check(status == 404, "Unknown URL must return HTTP 404")
     if status == 404:

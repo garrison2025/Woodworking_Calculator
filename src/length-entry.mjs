@@ -11,8 +11,17 @@ const MAX_ENTRY_LENGTH=64;
 const MAX_FRACTION_WHOLE=1e9;
 
 export function parseEditableLength(raw,unit){
-  const text=String(raw).trim();
+  let text=String(raw).trim();
   if(!text||text.length>MAX_ENTRY_LENGTH)return null;
+  // Accept the typographic symbols commonly copied from plans or phones,
+  // only in inch mode; never infer units for a metric field.
+  if(unit==="in"){
+    const vulgar={"½":"1/2","¼":"1/4","¾":"3/4","⅛":"1/8","⅜":"3/8","⅝":"5/8","⅞":"7/8"};
+    text=text.replace(/[′‘’]/g,"'").replace(/[″“”]/g,'"')
+      .replace(/(\d)?([½¼¾⅛⅜⅝⅞])/g,(_,whole,f)=>whole?whole+" "+vulgar[f]:vulgar[f]);
+    if(text.endsWith('"')&&!text.includes("'"))text=text.slice(0,-1).trim();
+    if(!text||text.length>MAX_ENTRY_LENGTH)return null;
+  }
   if(DECIMAL.test(text)){
     const n=Number(text);
     return Number.isFinite(n)?n:null;
@@ -50,4 +59,18 @@ export function canonicalLengthText(raw,unit){
   const parsed=parseEditableLength(raw,unit);
   if(parsed===null)throw Error("Enter a decimal length or, in inches, a fraction (5 1/2) or a feet-and-inches entry.");
   return String(parsed);
+}
+
+// The user must measure both existing reference bars on real paper. These
+// are horizontal reference measurements; no automatic printer adjustment,
+// physical verification, vertical scaling or template certification follows.
+export function assessPrintRulers(mmRaw,inchRaw){
+  const mmText=String(mmRaw).trim(),inchText=String(inchRaw).trim();
+  if(!mmText||!inchText)return {status:"PENDING"};
+  const mm=DECIMAL.test(mmText)?Number(mmText):NaN;
+  const inch=DECIMAL.test(inchText)?Number(inchText):NaN;
+  if(!Number.isFinite(mm)||!Number.isFinite(inch)||mm<=0||inch<=0)
+    return {status:"INVALID"};
+  return {status:mm>=99.5&&mm<=100.5&&inch>=0.995&&inch<=1.005?"WITHIN":"OUTSIDE",
+    mmErrorPercent:(mm/100-1)*100,inchErrorPercent:(inch-1)*100};
 }

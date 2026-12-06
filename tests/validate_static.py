@@ -6,6 +6,7 @@ import csv
 import json
 import re
 from pathlib import Path
+from urllib.parse import urlsplit, unquote
 
 root=Path(__file__).resolve().parents[1]
 dist=root/"dist"
@@ -118,7 +119,7 @@ for p in pages:
     expected_script=("/assets/app.mjs" if page_tool else
                      "/assets/home.mjs" if u=="/" else None)
     live_scripts=re.findall(r'<script type="module" src="([^"]+)"',body)
-    if live_scripts!=([expected_script] if expected_script else []):
+    if live_scripts!=(["/assets/theme.mjs"]+([expected_script] if expected_script else [])):
         errors.append(f"{u}: unexpected JavaScript entry point {live_scripts}")
     # Native mobile category navigation is available on all 42 pages, including
     # directory and policy pages that intentionally have no JavaScript.
@@ -260,10 +261,36 @@ for p in pages:
             if marker not in body:errors.append(f"{u}: missing physical print scale caveat or calibration marker {marker}")
     for link in c.links:
         if link.startswith("/#"):continue
-        path=dist/link.lstrip("/")
-        if not (path/"index.html").exists() and not path.is_file():errors.append(f"{u}: broken internal link {link}")
+        parsed=urlsplit(link)
+        path=dist/unquote(parsed.path).lstrip("/")
+        target=path/"index.html" if path.is_dir() else path
+        if not target.is_file():
+            errors.append(f"{u}: broken internal link {link}")
+        elif parsed.fragment and target.suffix==".html":
+            class AnchorParser(html.parser.HTMLParser):
+                def __init__(self):
+                    super().__init__()
+                    self.ids=set()
+                def handle_starttag(self,tag,attrs):
+                    for key,value in attrs:
+                        if key=="id" or (tag=="a" and key=="name"):
+                            self.ids.add(value)
+            anchors=AnchorParser()
+            anchors.feed(target.read_text(encoding="utf8"))
+            if unquote(parsed.fragment) not in anchors.ids:
+                errors.append(f"{u}: missing target anchor {link}")
 for t in hold:
     if (dist/t["slug"]).exists():errors.append(f"P2 unexpectedly published: {t['slug']}")
+# Reference images are explanatory, not calculated or physical cutting templates.
+reference_files=sorted((dist/"assets"/"reference").glob("*.svg"))
+if len(reference_files)!=15:errors.append("Expected 15 distinct original reference images")
+for image in reference_files:
+    page=(dist/image.stem/"index.html")
+    if not page.is_file() or f'src="/assets/reference/{image.name}"' not in page.read_text(encoding="utf8"):
+        errors.append("Reference image lacks its corresponding HTML figure: "+image.name)
+    svg=image.read_text(encoding="utf8")
+    if "<title>" not in svg or "Not to scale" not in svg or "<script" in svg:
+        errors.append("Reference image missing accessible schematic boundary: "+image.name)
 if (dist/"sitemap.xml").exists():errors.append("Preview must not expose an XML sitemap")
 if "Disallow: /" not in (dist/"robots.txt").read_text():errors.append("Preview robots.txt must disallow crawling")
 # The physical 404 file must remain noindex even when later built for release.
@@ -278,7 +305,7 @@ pages_headers=(dist/"_headers").read_text(encoding="utf8")
 if "\n/*\n  X-Robots-Tag: noindex, nofollow, noarchive\n" not in "\n"+pages_headers:
     errors.append("Preview must send X-Robots-Tag noindex on all static assets")
 
-for asset in ("assets/app.mjs","assets/home.mjs","assets/measurement-links.mjs","assets/measurement-files.mjs","assets/length-entry.mjs","assets/calcs.mjs","assets/cut-list.mjs","assets/framing-stations.mjs","assets/framing-review-versions.mjs","assets/tools.json","assets/style.css","favicon.svg","logo-mark.svg","logo-lockup.svg","404.html","_headers"):
+for asset in ("assets/app.mjs","assets/home.mjs","assets/theme.mjs","assets/measurement-links.mjs","assets/measurement-files.mjs","assets/length-entry.mjs","assets/print-templates.mjs","assets/calcs.mjs","assets/cut-list.mjs","assets/framing-stations.mjs","assets/framing-review-versions.mjs","assets/tools.json","assets/style.css","favicon.svg","logo-mark.svg","logo-lockup.svg","404.html","_headers"):
     if not (dist/asset).is_file():errors.append("Missing asset: "+asset)
 # All 31 separately hydrated calculator configs must exactly match the
 # source registry. A stale or partial config could silently change quantities.

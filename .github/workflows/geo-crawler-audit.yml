@@ -2,6 +2,8 @@ name: WoodLayout GEO crawler access audit
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '53 4 7 * *'
   push:
     branches: [main]
     paths:
