@@ -34,7 +34,7 @@ test("additional nominal edge strips and birdsmouth local coordinates come from 
     ["rafter-calculator",{run:120,pitch:6,ridge:0,overhang:12,depth:5.5,seat:3},"Birdsmouth seat and heel",/x2="76.2"/],
     ["wainscoting-calculator",{wall:30,panels:3,margin:1,gap:1,height:36},"Wainscot panel edge",/x1="25.4"/],
     ["baluster-spacing-calculator",{length:20,width:1.5,gap:4},"Baluster face and center",/class="guide"/],
-    ["fence-picket-calculator",{length:20,width:3.5,height:48,maxGap:4},"Fence picket face and center",/class="guide"/],
+    ["fence-picket-calculator",{length:20,width:3.5,height:48,maxGap:4,archRise:0,archMode:0,layoutMode:0,edgeMode:0,count:3},"Fence picket face and center",/class="guide"/],
     ["deck-board-calculator",{width:20,length:144,board:5.5,gap:.125,stock:144,waste:10},"Deck board face",/x1="139.7"/]
   ];
   for(const [slug,inputs,title,coordinate] of cases){
