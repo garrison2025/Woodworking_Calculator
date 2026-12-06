@@ -83,6 +83,30 @@ jobs:
                           for key in ("first-contentful-paint","largest-contentful-paint",
                                       "total-blocking-time","cumulative-layout-shift",
                                       "speed-index")}}
+              # Preserve exact weighted failing audit IDs and source attribution.
+              # Never log cookie values or third-party query parameters.
+              from urllib.parse import urlsplit
+              row["failed_weighted_audits"]={
+                  category:[{"id":ref["id"],"score":audits[ref["id"]]["score"]}
+                            for ref in info.get("auditRefs",[])
+                            if ref.get("weight",0)>0 and
+                               audits.get(ref["id"],{}).get("score") is not None and
+                               audits[ref["id"]]["score"]<1]
+                  for category,info in report.get("categories",{}).items()
+                  if category in ("accessibility","best-practices","seo")
+              }
+              row["contrast_findings"]=[
+                  {"selector":item.get("node",{}).get("selector"),
+                   "explanation":item.get("node",{}).get("explanation")}
+                  for item in audits.get("color-contrast",{}).get("details",{}).get("items",[])
+              ]
+              row["advertising_script_requests"]=[
+                  {"host":"bauval.org","status":item.get("statusCode"),
+                   "type":item.get("resourceType")}
+                  for item in audits.get("network-requests",{}).get("details",{}).get("items",[])
+                  if urlsplit(item.get("url","")).hostname=="bauval.org" and
+                     item.get("resourceType")=="Script"
+              ]
               out.append(row)
               print(json.dumps(row,ensure_ascii=False))
           pathlib.Path("lighthouse-evidence/summary.json").write_text(json.dumps(out,indent=2),encoding="utf8")

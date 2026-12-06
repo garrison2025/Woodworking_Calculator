@@ -2,7 +2,7 @@
    Light by design, no remote fonts, no decorative continuous animation. */
 :root{
   color-scheme:light;--canvas:#f8f7f4;--surface:#fffefd;--surface-2:#f2f2eb;
-  --ink:#1f2925;--body:#45544c;--muted:#64736c;--green:#1e6454;
+  --ink:#1f2925;--body:#45544c;--muted:#53635a;--green:#1e6454;
   --green-hover:#165245;--wood:#c58c54;--line:#e1e5df;--danger:#a83a33;
   --shadow:0 14px 45px rgba(28,46,35,.045);--radius:15px;
   font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
@@ -104,7 +104,7 @@ p{color:var(--body)}
 .pane-head{min-height:79px;padding:20px 20px 16px;border-bottom:1px solid #e7eae4;display:flex;justify-content:space-between;align-items:center;gap:9px}
 .pane-index{font-size:10px;font-weight:800;letter-spacing:.14em;color:var(--green)}
 .pane-head h2{font-size:17px;letter-spacing:-.018em;margin-top:5px}
-.pane-state{border:1px solid #dfe8dc;background:#eef4ee;color:#527964;padding:4px 6px;border-radius:5px;font:700 9px ui-monospace,monospace}
+.pane-state{border:1px solid #dfe8dc;background:#eef4ee;color:#40674f;padding:4px 6px;border-radius:5px;font:700 9px ui-monospace,monospace}
 .unit-row{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;padding:18px 19px 9px}
 .unit-row label{font-size:11px;font-weight:700;color:var(--muted)}
 .unit-row select{grid-row:2;min-width:0}
@@ -147,20 +147,20 @@ input:focus-visible,select:focus-visible{outline:3px solid #955b23;outline-offse
 .drawing-caption span:first-child{color:var(--green)}.drawing-caption i{display:inline-block;background:#74af84;width:7px;height:7px;border-radius:100%;margin-right:6px}
 .diagram-tools{display:flex;gap:8px;justify-content:flex-end;padding:18px 19px}
 .diagram-tools .btn{font-size:11px;padding:9px 13px;min-height:39px}
-.live-indicator{display:inline-flex;gap:5px;align-items:center;font:700 10px ui-monospace,monospace;color:#2d855b}
+.live-indicator{display:inline-flex;gap:5px;align-items:center;font:700 10px ui-monospace,monospace;color:#216e49}
 .live-indicator:before{content:"";display:block;background:#5dad7d;width:7px;height:7px;border-radius:50%}
 .result-stack{padding:15px;display:grid;gap:10px}
 .metric{padding:13px 15px;background:#f6f8f4;border:1px solid #e9ede8;border-radius:9px}
 .metric.main-metric{background:#e9f2eb;border-color:#cadfcf}
 .metric span{display:block;font-size:11px;color:#5c7161;font-weight:650}
 .metric strong{display:block;margin-top:3px;font:700 clamp(17px,1.65vw,23px) ui-monospace,Consolas,monospace;letter-spacing:-.03em;color:#1d493a;overflow-wrap:anywhere}
-.metric small{font-size:10px;color:#69836f}
+.metric small{font-size:10px;color:#506b57}
 .empty-result{padding:20px 0;font-size:13px}
 .error-banner{margin:14px;background:#fff2ef;border:1px solid #e5b9af;color:var(--danger);border-radius:9px;padding:12px;font-size:12px}
 .error-banner[hidden]{display:none}
 .export-stack{padding:9px 15px;display:grid;gap:8px}
 .export-stack .btn{width:100%}
-.action-status{padding:8px 16px 20px;color:#718674;font-size:11px}
+.action-status{padding:8px 16px 20px;color:#536b57;font-size:11px}
 .detail-layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:27px;align-items:start;padding-bottom:95px}
 .detail-main{display:grid;gap:21px;min-width:0}
 .content-block{padding:30px;background:#fffefd;border:1px solid var(--line);border-radius:13px;min-width:0}
@@ -417,14 +417,14 @@ tbody tr:nth-child(2n){background:#fafbf8}
 .framing-stock-options>summary::-webkit-details-marker{display:none}
 .framing-stock-options>summary::after{content:"+";display:inline-grid;place-items:center;width:23px;height:23px;border-radius:50%;background:#e5ece5;color:#2f624a;font-size:17px}
 .framing-stock-options[open]>summary::after{content:"−"}
-.framing-stock-options>p{padding:0 19px 12px;margin:0;font-size:12px;line-height:1.65;color:#64736c}
+.framing-stock-options>p{padding:0 19px 12px;margin:0;font-size:12px;line-height:1.65;color:#53635a}
 .stock-offer-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;padding:14px 18px 20px;border-top:1px solid #dfe7dd}
 .stock-offer-grid .field{min-width:0}
 .framing-takeoff #framing-offer-table{min-width:720px}
 .framing-takeoff #framing-price-table{min-width:720px}
 #framing-offer-table tbody tr.selected-plan{background:#e9f2e9}
 #framing-offer-table tbody tr.selected-plan td:first-child{box-shadow:inset 4px 0 0 #438269}
-.takeoff-legend{font-size:12px;color:#64736c;line-height:1.6;margin:10px 0 15px}
+.takeoff-legend{font-size:12px;color:#53635a;line-height:1.6;margin:10px 0 15px}
 @media(max-width:620px){
   .stock-offer-grid{grid-template-columns:1fr;gap:8px;padding:10px 13px}
   .framing-stock-options>summary{padding:13px}
@@ -1140,7 +1140,7 @@ tbody tr:nth-child(2n){background:#fafbf8}
   .result-pane .pane-head{background:#f1f7f1}
   .result-stack{gap:11px}
   .metric{border-radius:11px;border-color:#e2eae1;background:#f9fbf7;
-    transition:border-color .2s,background .2s}
+    transition:border-color .2s}
   .metric.main-metric{background:linear-gradient(125deg,#e6f2e8,#f2f8ed);
     border-color:#bcd8c1;box-shadow:inset 3px 0 #3e8a60}
   .metric strong{color:#234d3c}
@@ -1690,7 +1690,7 @@ tbody tr:nth-child(2n){background:#fafbf8}
      light paper within dark chrome, preserving existing annotations. */
   :root[data-appearance="dark"] :is(.detail-layout,.print-input-snapshot){
     color-scheme:light;--canvas:#f8f7f4;--surface:#fffefd;--surface-2:#f2f2eb;
-    --ink:#1f2925;--body:#45544c;--muted:#64736c;--green:#1e6454;--green-hover:#165245;--line:#e1e5df;--danger:#a83a33;
+    --ink:#1f2925;--body:#45544c;--muted:#53635a;--green:#1e6454;--green-hover:#165245;--line:#e1e5df;--danger:#a83a33;
     color:var(--ink);background:var(--canvas);border-radius:14px;
   }
   :root[data-appearance="dark"] .detail-layout :is(.btn.primary,.btn.primary:hover){background:#205946;color:white;border-color:#205946}
@@ -1716,3 +1716,10 @@ tbody tr:nth-child(2n){background:#fafbf8}
 @media print{.reference-figure,.project-workflows{display:none!important}}
 
 .workshop-variant{margin-bottom:28px}.workshop-variant [hidden]{display:none!important}.workshop-variant .table-scroll{max-width:100%;overflow:auto}.workshop-variant table{min-width:560px}.workshop-variant .stock-optimizer-actions{margin-top:14px}@media print{.workshop-variant{display:none!important}}
+
+/* Theme changes must switch text and its backing surface together. Avoid
+   interpolating a pale background under light dark-mode text (and vice versa).
+   Keep non-color movement feedback and existing reduced-motion behavior. */
+@media screen{
+  :root[data-appearance] .metric{transition-property:border-color}
+}
