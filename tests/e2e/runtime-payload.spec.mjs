@@ -59,6 +59,6 @@ test("static category and legal pages do not fetch tool-specific scripts or regi
     const response=await page.goto(url);
     expect(response?.status()).toBe(200);
     await expect(page.locator("h1")).toHaveCount(1);
-    expect(js).toEqual([]);
+    expect(js).toEqual(["/assets/theme.mjs"]);
   }
 });

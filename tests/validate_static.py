@@ -119,7 +119,7 @@ for p in pages:
     expected_script=("/assets/app.mjs" if page_tool else
                      "/assets/home.mjs" if u=="/" else None)
     live_scripts=re.findall(r'<script type="module" src="([^"]+)"',body)
-    if live_scripts!=([expected_script] if expected_script else []):
+    if live_scripts!=(["/assets/theme.mjs"]+([expected_script] if expected_script else [])):
         errors.append(f"{u}: unexpected JavaScript entry point {live_scripts}")
     # Native mobile category navigation is available on all 42 pages, including
     # directory and policy pages that intentionally have no JavaScript.
@@ -295,7 +295,7 @@ pages_headers=(dist/"_headers").read_text(encoding="utf8")
 if "\n/*\n  X-Robots-Tag: noindex, nofollow, noarchive\n" not in "\n"+pages_headers:
     errors.append("Preview must send X-Robots-Tag noindex on all static assets")
 
-for asset in ("assets/app.mjs","assets/home.mjs","assets/measurement-links.mjs","assets/measurement-files.mjs","assets/length-entry.mjs","assets/print-templates.mjs","assets/calcs.mjs","assets/cut-list.mjs","assets/framing-stations.mjs","assets/framing-review-versions.mjs","assets/tools.json","assets/style.css","favicon.svg","logo-mark.svg","logo-lockup.svg","404.html","_headers"):
+for asset in ("assets/app.mjs","assets/home.mjs","assets/theme.mjs","assets/measurement-links.mjs","assets/measurement-files.mjs","assets/length-entry.mjs","assets/print-templates.mjs","assets/calcs.mjs","assets/cut-list.mjs","assets/framing-stations.mjs","assets/framing-review-versions.mjs","assets/tools.json","assets/style.css","favicon.svg","logo-mark.svg","logo-lockup.svg","404.html","_headers"):
     if not (dist/asset).is_file():errors.append("Missing asset: "+asset)
 # All 31 separately hydrated calculator configs must exactly match the
 # source registry. A stale or partial config could silently change quantities.

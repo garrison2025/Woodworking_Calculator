@@ -1639,3 +1639,63 @@ tbody tr:nth-child(2n){background:#fafbf8}
 .stock-optimizer-link a{text-decoration:underline;text-underline-offset:3px;color:var(--green)}
 @media(max-width:680px){.stock-optimizer-inputs{grid-template-columns:minmax(0,1fr)}.stock-optimizer-actions button{flex:1 1 100%}}
 @media print{.stock-optimizer-section,.stock-optimizer-link{display:none!important}}
+
+/* V6 appearance preferences and compact input view. Technical drawing paper
+   and specialty worksheet sections keep their neutral light-paper contrast. */
+.site-preferences{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding-top:8px;padding-bottom:0;font-size:12px;color:var(--muted)}
+.site-preferences select{width:auto;min-height:36px;padding:6px 10px}
+.workbench-mode{margin:10px 19px 4px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
+.workbench-mode label{display:block;font-weight:700;font-size:12px;margin-bottom:5px}
+.workbench-mode select{min-height:44px;font-size:12px}
+.workbench-mode small{display:block;font-size:12px;line-height:1.55;margin-top:6px;color:var(--muted)}
+.basic-default-hidden{display:none!important}
+#project-report-results section{margin:12px 0;border-top:1px solid var(--line);padding-top:12px}
+#project-report-results h3,#project-report-results h4{line-height:1.4;overflow-wrap:anywhere}
+#project-report-results dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.85fr);gap:6px;font-size:12px;line-height:1.5}
+#project-report-results dt,#project-report-results dd{margin:0;overflow-wrap:anywhere}
+#project-report-results dd{text-align:right;font-variant-numeric:tabular-nums;font-weight:650}
+#project-report-results button{width:100%;white-space:normal}
+@media screen{
+  :root[data-appearance="dark"]{
+    color-scheme:dark;--canvas:#14211e;--surface:#1e302a;--surface-2:#273d33;
+    --ink:#f0f5ef;--body:#cfddd3;--muted:#b3c9ba;--green:#99d6b5;
+    --green-hover:#b1e6c8;--wood:#d5ab7a;--line:#466155;--danger:#ffc2b8;
+    --shadow:0 14px 45px #08181255;
+  }
+  :root[data-appearance="dark"] :is(.topbar,.pane,.tool-card,.directory-list a,.category-pill,.category-choice,.recent-panel,.content-block,.related-box,.home-method,.search-empty,.stock-optimizer,.workbench-dock,.mobile-site-menu>nav){background:var(--surface);border-color:var(--line);color:var(--ink)}
+  :root[data-appearance="dark"] :is(.brand-wordmark strong,.category-choice strong,.home-method h3,.search-empty strong,.hero-facts strong){color:var(--ink)}
+  :root[data-appearance="dark"] .brand-wordmark strong span{color:var(--wood)}
+  :root[data-appearance="dark"] :is(.brand small,.topbar nav,.breadcrumbs,.tool-priority,.tool-hints,.category-count,.tool-card>span:nth-child(3),.category-choice span,.category-guide-heading p,.category-guide-notes p,.category-header .category-lede,.hero-copy>p,.field small,.field label span,.action-status,.drawing-caption,.dock-kicker,.dock-summary-label){color:var(--muted)}
+  :root[data-appearance="dark"] :is(.hero-copy h1 em,.pane-index,.tool-heading .eyebrow,.dock-summary-value,.dock-summary-arrow,.home-method a,.directory-list b){color:var(--green)}
+  :root[data-appearance="dark"] :is(.btn.primary,.btn.primary:hover){background:#91cda9;color:#122b20;border-color:#91cda9}
+  :root[data-appearance="dark"] :is(.btn.secondary,.btn.subtle,.nav-cta,.recent-links a,.search-empty button,.dock-toggle,.mobile-site-menu>summary,#undo-reset,.schedule-pager-button){background:var(--surface-2);color:var(--ink);border-color:var(--line)}
+  :root[data-appearance="dark"] :is(.btn.secondary:hover,.btn.subtle:hover,.directory-list a:hover,.category-pill:hover,.mobile-site-menu>nav a:hover){background:#344d40;color:var(--ink)}
+  :root[data-appearance="dark"] :is(.tool-icon,.category-count,.tool-search-row output,.tool-heading .tool-hints span,.pane-state,.live-indicator,.dock-summary,.dock-links a:hover,.dock-links a[aria-current="location"],.search-empty-symbol){background:#304a3c;color:var(--green);border-color:var(--line)}
+  :root[data-appearance="dark"] :is(.pane-head,.drawing-pane .pane-head,.result-pane .pane-head,.diagram-tools,.drawing-caption,.zoom-controls,.metric,.framing-currency-control,.framing-stock-options,.home-method-reference,.category-example,.category-limit,.intent-fit p,.intent-fit p:nth-child(2),.worked-cases,.worked-case,.related-box.muted-box,.worksheet-index,.diagram-inspector,.diagram-start-row,.stock-optimizer .optimizer-warning,.stock-optimizer-link p){background:var(--surface-2);color:var(--body);border-color:var(--line)}
+  :root[data-appearance="dark"] :is(.hero-graphic,.drawing-grid){background:#e9e6dc;color:#304b3d;border-color:var(--line)}
+  :root[data-appearance="dark"] :is(.hero-graphic .graphic-caption,.hero-graphic .graphic-caption span,.drawing-grid .loading-graphic){color:#304b3d}
+  :root[data-appearance="dark"] :is(input,select,textarea,.unit-row select,.field input,#calculator-form select,.framing-currency-control select){background:#172820;color:var(--ink);border-color:#668271}
+  :root[data-appearance="dark"] :is(.field:focus-within label,.framing-currency-control label,.framing-currency-control small,.framing-stock-options>summary,.framing-stock-options>p,.intent-fit strong,.intent-fit p:nth-child(2) strong,.worked-cases h3,.worked-case h4,.worked-case .worked-proof,.worked-case .worked-inputs,.worked-case .worked-values,.diagram-inspector strong,.zoom-controls button,.dock-links a){color:var(--ink)}
+  :root[data-appearance="dark"] :is(.zoom-controls button:hover,.zoom-controls button:focus-visible,.worksheet-index a,.diagram-inspector button){background:#344d40;color:var(--ink);border-color:var(--line)}
+  :root[data-appearance="dark"] .metric.main-metric{background:#2b4939;border-color:#5d886e;box-shadow:inset 3px 0 #92d8ae}
+  :root[data-appearance="dark"] :is(.metric strong,.metric span,.metric small){color:var(--ink)}
+  :root[data-appearance="dark"] :is(.error-banner,.deck-joint-warning,.dock-summary.is-invalid){background:#482f28;color:#ffd5c8;border-color:#b57b68}
+  :root[data-appearance="dark"] :is(.error-banner strong,.deck-joint-warning strong,.dock-summary.is-invalid .dock-summary-value,.dock-summary.is-invalid .dock-summary-label){color:#ffd5c8}
+  :root[data-appearance="dark"] .field [aria-invalid="true"]{background:#472b27;color:#ffe5de}
+  :root[data-appearance="dark"] :is(th,td,tbody tr:nth-child(2n)){color:var(--ink);background:var(--surface-2);border-color:var(--line)}
+  :root[data-appearance="dark"] :is(.footer,.footer p,.footer small){background:#0d1a16;color:#c7d9cf}
+  :root[data-appearance="dark"] :focus-visible{outline-color:#efba7b}
+  /* Measured cut schedules and specialist engineering worksheets remain
+     light paper within dark chrome, preserving existing annotations. */
+  :root[data-appearance="dark"] :is(.detail-layout,.print-input-snapshot){
+    color-scheme:light;--canvas:#f8f7f4;--surface:#fffefd;--surface-2:#f2f2eb;
+    --ink:#1f2925;--body:#45544c;--muted:#64736c;--green:#1e6454;--green-hover:#165245;--line:#e1e5df;--danger:#a83a33;
+    color:var(--ink);background:var(--canvas);border-radius:14px;
+  }
+  :root[data-appearance="dark"] .detail-layout :is(.btn.primary,.btn.primary:hover){background:#205946;color:white;border-color:#205946}
+  :root[data-appearance="dark"] .detail-layout :is(input,select,textarea){background:#fff;color:var(--ink);border-color:#b7cbbb}
+  :root[data-appearance="dark"] .detail-layout :is(th,td,tbody tr:nth-child(2n)){color:var(--ink);background:var(--surface-2)}
+  :root[data-appearance="dark"] .detail-layout .metric.main-metric{background:#e9f2eb;border-color:#cadfcf}
+  :root[data-appearance="dark"] .detail-layout :focus-visible{outline-color:#955b23}
+}
+@media print{.site-preferences,.workbench-mode{display:none!important}}

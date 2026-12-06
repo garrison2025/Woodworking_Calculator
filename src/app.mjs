@@ -30,6 +30,7 @@ async function initializeCalculator(){
   };
   reviewInvalid?.addEventListener("click",()=>{
     if(!reviewField||!reviewField.isConnected||reviewField.closest("[hidden]"))return;
+    if(inputDetail){inputDetail.value="professional";syncInputDetail()}
     // A targeted validation error may belong to advanced stock options.
     // Expand its existing disclosure before scrolling/focusing the real input.
     const details=reviewField.closest("details");
@@ -2313,11 +2314,51 @@ async function initializeCalculator(){
     if(deckBudgetExport)deckBudgetExport.disabled=!latest?.deckPurchaseRows?.length;
     if(deckFastenerExport)deckFastenerExport.disabled=!latest?.deckFastenerRows?.length;
   };
+  // Basic mode only hides explicitly optional default settings. Edited values
+  // stay visible; required geometry, mode selectors and all results are unchanged.
+  const inputDetail=document.querySelector("#workbench-mode");
+  const optionalKeys=new Set(({
+    "framing-calculator":["opening2Start","opening2Width","opening2Height","opening2Sill","opening3Start","opening3Width","opening3Height","opening3Sill","studUnitPrice","headerUnitPrice","sillUnitPrice"],
+    "deck-board-calculator":["boardEndTrim","boardCrosscutKerf"],
+    "soffit-calculator":["fasciaOffset"],
+    "stair-calculator":["landing"],
+    "deck-material-calculator":["boardUnitPrice","fastenerPackPrice","joistUnitPrice","minEndBearing","joistStockLength"],
+    "segmented-bowl-calculator":["outerStep","innerStep","ringOversize","ringKerf"],
+    "equal-spacing-calculator":["left","right","itemWidth"],
+    "hip-roof-calculator":["roofKerf"],
+    "shelf-spacing-calculator":["top","bottom"],
+    "stair-stringer-calculator":["lowerFinish","nosing","upperLandingDepth","lowerSupportRun","upperSupportRun","lowerSupportVerticalOffset","upperSupportVerticalOffset","lowerEndCutRun","upperEndCutRun","blankEndAllowance","measuredBlankLength"],
+    "roof-sheathing-calculator":["roofKerf"],
+    "diagonal-brace-calculator":["setback"]
+  })[slug]||[]);
+  const syncInputDetail=()=>{
+    const basic=inputDetail?.value==="basic";
+    let hiddenCount=0;
+    for(const field of tool.inputs){
+      const control=form.elements.namedItem(field.key),wrap=control?.closest(".field");
+      if(!wrap)continue;
+      let hide=false;
+      if(basic&&optionalKeys.has(field.key)&&isActiveField(field)){
+        // Secondary opening values must remain visible together once enabled.
+        const match=/^opening([23])/.exec(field.key);
+        const openingActive=match&&Number(formValue("opening"+match[1]+"Width"))!==0;
+        const val=readInput(field,formValue(field.key));
+        const canonical=field.kind==="L"&&Number.isFinite(val)?convertToInches(val,unit):val;
+        hide=!openingActive&&Number.isFinite(canonical)&&Math.abs(canonical-field.value)<=1e-9;
+      }
+      wrap.classList.toggle("basic-default-hidden",hide);
+      if(hide)hiddenCount++;
+    }
+    const note=document.querySelector("#workbench-mode-note");
+    if(note)note.textContent=basic?hiddenCount+" unchanged optional fields hidden. Choose Professional to edit them; results are unchanged.":"All applicable measurements are shown. Advanced stock offers retain their own disclosure.";
+  };
+  inputDetail?.addEventListener("change",syncInputDetail);
   const refreshConditionalFields=()=>{
     for(const field of tool.inputs){
       if(!field.showWhen)continue;
       form.elements.namedItem(field.key).closest("[data-show-when]").hidden=!isActiveField(field);
     }
+    syncInputDetail();
   };
   // The visible percentage and accessible reset name describe the actual
   // schematic zoom, not the physical print scale (which is never 1:1).
@@ -2636,7 +2677,10 @@ async function initializeCalculator(){
     projectStatus=document.querySelector("#project-status"),
     projectTools=document.querySelector("#project-tools");
   const readLibrary=()=>parseProjectLibrary(localStorage.getItem(PROJECT_STORAGE_KEY));
-  const storeLibrary=library=>localStorage.setItem(PROJECT_STORAGE_KEY,JSON.stringify(library));
+  const storeLibrary=library=>{
+    localStorage.setItem(PROJECT_STORAGE_KEY,JSON.stringify(library));
+    document.querySelector("#project-report-results")?.replaceChildren();
+  };
   const refreshProjects=()=>{
     if(!projectNames||!projectTools||!projectName)return;
     projectNames.replaceChildren();projectTools.replaceChildren();
@@ -2720,7 +2764,7 @@ async function initializeCalculator(){
           });
           if(definition.slug!==entry.slug)throw Error("Calculator identity mismatch.");
           const allowed=["framing-calculator","deck-material-calculator","lumber-price-calculator"].includes(entry.slug)?
-            ["USD","CAD","GBP","EUR","AUD","NZD"]:[]; 
+            ["USD","CAD","GBP","EUR","AUD","BRL","MXN"]:[];
           const snapshot=parseMeasurementFile(entry.content,{slug:entry.slug,fields:definition.inputs,allowedCurrencies:allowed});
           const candidate={};
           for(const field of definition.inputs){
@@ -2732,6 +2776,8 @@ async function initializeCalculator(){
           return {slug:entry.slug,title:definition.title,snapshot,data:computed.data,limit:definition.limit};
         }catch(error){return {slug:entry.slug,error:error.message}}
       }));
+      if(projectName.value.trim()!==name||JSON.stringify(readLibrary().projects.find(p=>p.name===name))!==JSON.stringify(project))
+        throw Error("Project changed during recalculation; run the report again.");
       const heading=document.createElement("h3");heading.textContent="Project takeoff · "+name;panel.append(heading);
       const note=document.createElement("p");note.textContent="Separate source worksheets, not an additive purchase total. Overlapping tools may describe the same materials. Review quantities and currency before ordering.";panel.append(note);
       for(const entry of report){
