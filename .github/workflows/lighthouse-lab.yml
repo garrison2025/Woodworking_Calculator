@@ -10,6 +10,8 @@ on:
       - src/**
       - scripts/social_card.py
   workflow_dispatch:
+  schedule:
+    - cron: '43 4 7 * *'
 
 permissions:
   contents: read

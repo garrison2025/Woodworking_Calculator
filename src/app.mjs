@@ -1,7 +1,7 @@
 import {safeCompute,convertToInches,convertFromInches,convertEditableLength,inchFraction} from "./calcs.mjs";
 import {createMeasurementFragment,parseMeasurementFragment} from "./measurement-links.mjs";
 import {buildMeasurementFile,parseMeasurementFile} from "./measurement-files.mjs";
-import {parseEditableLength} from "./length-entry.mjs";
+import {parseEditableLength,assessPrintRulers} from "./length-entry.mjs";
 import {buildScheduleCsv,buildMetricsCsv,scheduleColumns} from "./cut-list.mjs";
 import {makeFramingStationLedger,auditMeasuredFramingFits,assessFramingPurchaseReview} from "./framing-stations.mjs";
 import {makeFramingReviewVersion,validateFramingReviewVersion,
@@ -2947,6 +2947,19 @@ async function initializeCalculator(){
     save(slug+"-"+unit+"-diagram.svg",clean.outerHTML,"image/svg+xml");
     status.textContent="SVG saved locally.";
   }});
+  const paperMM=document.querySelector("#paper-mm"),paperInch=document.querySelector("#paper-inch"),
+    paperStatus=document.querySelector("#paper-scale-status");
+  const assessPaper=()=>{
+    if(!paperMM||!paperInch||!paperStatus)return;
+    const review=assessPrintRulers(paperMM.value,paperInch.value);
+    const messages={PENDING:"PENDING — measure both bars.",
+      INVALID:"Enter two positive measured decimal lengths.",
+      WITHIN:"WITHIN ±0.5% on both entered horizontal lengths. Not a printer certification or a 1:1 drawing.",
+      OUTSIDE:"OUTSIDE ±0.5% — reject this paper print and reprint at Actual size."};
+    paperStatus.textContent=messages[review.status];
+  };
+  paperMM?.addEventListener("input",assessPaper);
+  paperInch?.addEventListener("input",assessPaper);
   print.addEventListener("click",()=>{if(latest)window.print()});
   const applySharedMeasurements=()=>{
     clearResetUndo();

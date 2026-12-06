@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {parseEditableLength,canonicalLengthText} from "../src/length-entry.mjs";
+import {parseEditableLength,canonicalLengthText,assessPrintRulers} from "../src/length-entry.mjs";
 
 test("decimal lengths preserve their units and signed numeric values",()=>{
   for(const unit of ["in","ft","mm","cm","m"]){
@@ -77,4 +77,21 @@ test("feet/inch entries reject missing or ambiguous marks and invalid inch fract
     assert.equal(parseEditableLength(raw,"in"),null,raw);
     assert.throws(()=>canonicalLengthText(raw,"in"),/decimal length/i,raw);
   }
+});
+
+test("typographic inch marks and conventional vulgar fractions are exact in inch mode",()=>{
+  for(const [raw,n] of [["8′ 3½″",99.5],["8’ 3 ⅝”",99.625],["5½",5.5],
+    ["¾″",.75],["5.25″",5.25],["-2′ ⅛″",-24.125],["12″",12]]){
+    assert.equal(parseEditableLength(raw,"in"),n,raw);
+    for(const unit of ["ft","mm","cm","m"])assert.equal(parseEditableLength(raw,unit),null,raw);
+  }
+  for(const raw of ["5″″","8′ 12″","8′ -½″","1⅓","2½½","8′ 3½"])
+    assert.equal(parseEditableLength(raw,"in"),null,raw);
+});
+test("paper ruler assessment requires both real measured entries and inclusive tolerance",()=>{
+  for(const [mm,inch,status] of [["","1","PENDING"],["100","","PENDING"],
+    ["NaN","1","INVALID"],["0","1","INVALID"],["100","0x1","INVALID"],
+    ["100","1","WITHIN"],["99.5",".995","WITHIN"],["100.5","1.005","WITHIN"],
+    ["99.49","1","OUTSIDE"],["100","1.006","OUTSIDE"]])
+    assert.equal(assessPrintRulers(mm,inch).status,status);
 });

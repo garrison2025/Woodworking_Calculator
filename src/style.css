@@ -1551,3 +1551,12 @@ tbody tr:nth-child(2n){background:#fafbf8}
   .home-method-reference{padding:15px}
 }
 @media print{.home-method{display:none!important}}
+
+/* Manual, session-only paper ruler review; never print the screen controls. */
+.paper-scale-review{margin-top:1rem;padding:.75rem;border:1px solid currentColor;border-radius:.5rem;font-size:.875rem}
+.paper-scale-review summary{cursor:pointer;font-weight:600;min-height:44px;display:list-item;padding:.5rem 0}
+.paper-scale-review p{margin:.5rem 0;line-height:1.5}
+.paper-scale-review label{display:block;font-weight:600;margin:.75rem 0 .25rem}
+.paper-scale-review input{width:100%;min-height:44px;box-sizing:border-box;font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:.3rem;padding:.5rem}
+.paper-scale-review input:focus-visible,.paper-scale-review summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+@media print{#paper-scale-review{display:none!important}}

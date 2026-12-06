@@ -28,6 +28,8 @@ def fake_site(mode, broken=None, source_sync=False):
         if mode == "production" and u.hostname in (urlsplit(PAGES).hostname, urlsplit(WWW).hostname):
             if "alias" in broken and u.hostname.endswith(".pages.dev"):
                 return 200, "Old public HTML", {}
+            if "deep_alias" in broken and path == "/kerf-bending-calculator/" and u.hostname.startswith("www."):
+                return 302, "", {"location": DOMAIN + path + ("?" + u.query if u.query else "")}
             query = "?" + u.query if u.query else ""
             if "www_query" in broken and u.hostname.startswith("www."):
                 query = ""
@@ -211,6 +213,14 @@ class LiveAuditTests(unittest.TestCase):
                               get=fake_site("production"))
         self.assertEqual(result["status"], "PASS", result["failures"])
         self.assertEqual(result["indexable_routes_expected"], 42)
+        self.assertEqual(result["alias_redirects_checked"], 168)
+
+    def test_deep_alias_requires_permanent_status(self):
+        result = launch.audit(DOMAIN, "production", pages_origin=PAGES,
+                              get=fake_site("production", broken={"deep_alias"}))
+        self.assertEqual(result["status"], "FAIL")
+        self.assertEqual(len(result["failures"]), 2)
+        self.assertTrue(all("/kerf-bending-calculator/" in x for x in result["failures"]))
 
     def test_obsolete_materials_noindex_is_rejected(self):
         result = launch.audit(DOMAIN, "production", pages_origin=PAGES,
@@ -221,8 +231,8 @@ class LiveAuditTests(unittest.TestCase):
     def test_www_redirect_preserves_query(self):
         result = launch.audit(DOMAIN, "production", pages_origin=PAGES,
                               get=fake_site("production", broken={"www_query"}))
-        self.assertEqual(len(result["failures"]), 1)
-        self.assertIn(WWW + "/stud-calculator/?audit=", result["failures"][0])
+        self.assertEqual(len(result["failures"]), 42)
+        self.assertTrue(any(WWW + "/stud-calculator/?audit=" in x for x in result["failures"]))
 
     def test_pages_dev_must_redirect_after_custom_domain_launch(self):
         result = launch.audit(DOMAIN, "production", pages_origin=PAGES,

@@ -5,6 +5,9 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  # One full software/production health check per month, in UTC.
+  schedule:
+    - cron: '23 3 7 * *'
 
 permissions:
   contents: read
@@ -130,7 +133,7 @@ jobs:
     # On main, the Pages deployment now has custom-domain canonical URLs.
     # Assert production-domain HTTP, sitemap, redirect and source parity,
     # instead of incorrectly expecting the Pages alias to remain preview HTML.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 13
