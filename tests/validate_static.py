@@ -6,6 +6,7 @@ import csv
 import json
 import re
 from pathlib import Path
+from urllib.parse import urlsplit, unquote
 
 root=Path(__file__).resolve().parents[1]
 dist=root/"dist"
@@ -260,8 +261,24 @@ for p in pages:
             if marker not in body:errors.append(f"{u}: missing physical print scale caveat or calibration marker {marker}")
     for link in c.links:
         if link.startswith("/#"):continue
-        path=dist/link.lstrip("/")
-        if not (path/"index.html").exists() and not path.is_file():errors.append(f"{u}: broken internal link {link}")
+        parsed=urlsplit(link)
+        path=dist/unquote(parsed.path).lstrip("/")
+        target=path/"index.html" if path.is_dir() else path
+        if not target.is_file():
+            errors.append(f"{u}: broken internal link {link}")
+        elif parsed.fragment and target.suffix==".html":
+            class AnchorParser(html.parser.HTMLParser):
+                def __init__(self):
+                    super().__init__()
+                    self.ids=set()
+                def handle_starttag(self,tag,attrs):
+                    for key,value in attrs:
+                        if key=="id" or (tag=="a" and key=="name"):
+                            self.ids.add(value)
+            anchors=AnchorParser()
+            anchors.feed(target.read_text(encoding="utf8"))
+            if unquote(parsed.fragment) not in anchors.ids:
+                errors.append(f"{u}: missing target anchor {link}")
 for t in hold:
     if (dist/t["slug"]).exists():errors.append(f"P2 unexpectedly published: {t['slug']}")
 if (dist/"sitemap.xml").exists():errors.append("Preview must not expose an XML sitemap")
