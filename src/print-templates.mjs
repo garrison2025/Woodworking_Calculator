@@ -33,6 +33,35 @@ function geometry(slug,data){
       line(mm(row.position),0,mm(row.position),height,"mark"));
     title="Flat-stock kerf position marking strip";
     note="X positions are modeled slot mouths and centers. The 20 mm strip HEIGHT is illustrative, not the wood width or saw depth. Verify bending on scrap; this is not a blade path or safe cutting sequence.";
+  }else if(slug==="rafter-calculator"&&data.shape==="rafter"&&data.birdsmouthCutRows?.length===2){
+    const pts=[data.seatStart,data.heelTop,data.heelBottom];
+    const x0=Math.min(...pts.map(p=>p.x)),y0=Math.min(...pts.map(p=>p.y));
+    width=mm(Math.max(...pts.map(p=>p.x))-x0);height=mm(Math.max(...pts.map(p=>p.y))-y0);
+    const xy=p=>[mm(p.x-x0),mm(p.y-y0)];
+    marks=[line(...xy(pts[0]),...xy(pts[1])),line(...xy(pts[1]),...xy(pts[2])),
+      line(...xy(pts[2]),...xy(pts[0]),"guide")];
+    title="Birdsmouth seat and heel marking reference";
+    note="Origin is the local seat-start corner; X right, Y vertically down. Dashed diagonal is the modeled lower edge. NOT a structural approval, complete rafter outline, or cutting guide.";
+  }else if(slug==="wainscoting-calculator"&&data.shape==="panels"){
+    width=mm(data.span);height=20;
+    marks=data.rows.map(r=>line(mm(r.left),0,mm(r.left),height)+line(mm(r.right),0,mm(r.right),height));
+    title="Wainscot panel edge marking strip";
+    note="X from the measured left wall datum. The 20 mm strip HEIGHT is illustrative; marks represent only modeled panel face edges, not panel height, obstructions, or trim construction.";
+  }else if(slug==="baluster-spacing-calculator"&&data.shape==="balusters"){
+    width=mm(data.span);height=20;
+    marks=data.rows.map(r=>line(mm(r.faceLeft),0,mm(r.faceLeft),height)+line(mm(r.faceRight),0,mm(r.faceRight),height)+line(mm(r.center),0,mm(r.center),height,"guide"));
+    title="Baluster face and center marking strip";
+    note="X from measured clear opening's left boundary. Solid face edges and dashed centers; strip height is illustrative. No railing load, fastening, or code approval.";
+  }else if(slug==="fence-picket-calculator"&&data.shape==="picket-layout"){
+    width=mm(data.span);height=20;
+    marks=data.rows.map(r=>line(mm(r.faceLeft),0,mm(r.faceLeft),height)+line(mm(r.faceRight),0,mm(r.faceRight),height)+line(mm(r.position),0,mm(r.position),height,"guide"));
+    title="Fence picket face and center marking strip";
+    note="X from measured clear opening's left boundary. Solid face edges and dashed centers. Strip height is illustrative; use numeric cut heights separately, including any stepped top.";
+  }else if(slug==="deck-board-calculator"&&data.shape==="boards"){
+    width=mm(data.span);height=20;
+    marks=data.rows.map(r=>line(mm(r.left),0,mm(r.left),height)+line(mm(r.right),0,mm(r.right),height));
+    title="Deck board face marking strip";
+    note="X across measured decking width, not along the boards. Solid lines mark modeled face edges. Strip height is illustrative. Does not establish joist support, fastening or joint approval.";
   }else throw Error("This result does not support a full-scale marking reference.");
   if(!(width>0&&height>0)||marks.length>600)throw Error("Template geometry is outside the supported range.");
   return {width,height,marks,title,note};

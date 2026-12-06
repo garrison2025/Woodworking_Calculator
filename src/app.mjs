@@ -2702,6 +2702,74 @@ async function initializeCalculator(){
       projectStatus.textContent="Local library replaced. Restore individual tool snapshots explicitly.";
     }catch(e){projectStatus.textContent="Library import rejected; existing data kept. "+e.message}
   });
+  // Recompute saved inputs against the current calculator version, not
+  // cached results. Each tool remains a separate takeoff: deck, roof and
+  // framing worksheets may describe the SAME physical material.
+  document.querySelector("#project-report")?.addEventListener("click",async()=>{
+    const button=document.querySelector("#project-report"),panel=document.querySelector("#project-report-results");
+    if(!button||!panel)return;
+    button.disabled=true;panel.replaceChildren();
+    try{
+      const name=projectName.value.trim(),project=readLibrary().projects.find(p=>p.name===name);
+      if(!project?.snapshots.length)throw Error("Choose a saved project first.");
+      const report=await Promise.all(project.snapshots.map(async entry=>{
+        try{
+          const definition=entry.slug===slug?tool:await fetch("/assets/tool-config/"+encodeURIComponent(entry.slug)+".json").then(r=>{
+            if(!r.ok)throw Error("Calculator configuration unavailable.");
+            return r.json();
+          });
+          if(definition.slug!==entry.slug)throw Error("Calculator identity mismatch.");
+          const allowed=["framing-calculator","deck-material-calculator","lumber-price-calculator"].includes(entry.slug)?
+            ["USD","CAD","GBP","EUR","AUD","NZD"]:[]; 
+          const snapshot=parseMeasurementFile(entry.content,{slug:entry.slug,fields:definition.inputs,allowedCurrencies:allowed});
+          const candidate={};
+          for(const field of definition.inputs){
+            const active=!field.showWhen||String(snapshot.inputs[field.showWhen.split(":")[0]])===field.showWhen.split(":")[1];
+            candidate[field.key]=active?(field.kind==="L"?convertToInches(Number(snapshot.inputs[field.key]),snapshot.unit):Number(snapshot.inputs[field.key])):field.value;
+          }
+          const computed=safeCompute(entry.slug,candidate);
+          if(!computed.ok)throw Error(computed.error);
+          return {slug:entry.slug,title:definition.title,snapshot,data:computed.data,limit:definition.limit};
+        }catch(error){return {slug:entry.slug,error:error.message}}
+      }));
+      const heading=document.createElement("h3");heading.textContent="Project takeoff · "+name;panel.append(heading);
+      const note=document.createElement("p");note.textContent="Separate source worksheets, not an additive purchase total. Overlapping tools may describe the same materials. Review quantities and currency before ordering.";panel.append(note);
+      for(const entry of report){
+        const section=document.createElement("section"),title=document.createElement("h4");
+        title.textContent=entry.title||entry.slug;section.append(title);
+        if(entry.error){
+          const msg=document.createElement("p");msg.textContent="Not included: "+entry.error;section.append(msg);panel.append(section);continue;
+        }
+        const dl=document.createElement("dl");
+        for(const m of entry.data.metrics){
+          if(!Number.isFinite(m.value))continue;
+          const dt=document.createElement("dt"),dd=document.createElement("dd");
+          dt.textContent=m.label;
+          dd.textContent=(m.kind==="L"?Number(convertFromInches(m.value,entry.snapshot.unit).toPrecision(10))+" "+entry.snapshot.unit:
+            m.kind==="C"?(entry.snapshot.currency||"USD")+" "+m.value.toFixed(2):
+            Number(m.value.toPrecision(10))+" "+({N:"count",A:"°",P:":12",D:"%",FT:"ft",FT2:"ft²",BF:"board ft"}[m.kind]||"")).trim();
+          dl.append(dt,dd);
+        }
+        section.append(dl);
+        const metrics=document.createElement("button");metrics.type="button";metrics.className="btn secondary";
+        metrics.textContent="Export worksheet metrics CSV";metrics.addEventListener("click",()=>save(entry.slug+"-project-metrics.csv",
+          buildMetricsCsv(entry.data.metrics,entry.snapshot.unit,entry.limit,entry.snapshot.currency||"USD"),"text/csv;charset=utf-8"));
+        section.append(metrics);
+        if(entry.data.rows.length){
+          const cuts=document.createElement("button");cuts.type="button";cuts.className="btn secondary";
+          cuts.textContent="Export source schedule CSV ("+entry.data.rows.length+" rows)";cuts.addEventListener("click",()=>save(entry.slug+"-project-schedule.csv",
+            buildScheduleCsv(entry.data.rows,entry.snapshot.unit,entry.limit),"text/csv;charset=utf-8"));section.append(cuts);
+        }
+        panel.append(section);
+      }
+      const backup=document.createElement("button");backup.type="button";backup.className="btn secondary";backup.textContent="Export project takeoff JSON";
+      backup.addEventListener("click",()=>save("woodlayout-project-takeoff.json",JSON.stringify({format:"woodlayout-takeoff-v1",project:name,note:"Separate worksheets, not additive. No structural or purchase approval.",worksheets:report},null,2),"application/json;charset=utf-8"));
+      panel.append(backup);
+      projectStatus.textContent=report.filter(e=>!e.error).length+" of "+report.length+" saved worksheets recalculated. Review each separately.";
+    }catch(e){projectStatus.textContent="Project report unavailable: "+e.message}
+    finally{button.disabled=false}
+  });
+  projectName?.addEventListener("input",()=>document.querySelector("#project-report-results")?.replaceChildren());
   projectName?.addEventListener("input",projectAction(()=>{}));
   try{refreshProjects()}catch(e){if(projectStatus)projectStatus.textContent="Local project storage unavailable or invalid. "+e.message}
   // Build handoff destinations from the explicit whitelist. Links are
